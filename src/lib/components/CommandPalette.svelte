@@ -1,6 +1,7 @@
 <script lang="ts">
   import { goto } from '$app/navigation';
   import { FileText, Image, Plus, Search, Settings } from '@lucide/svelte';
+  import { Command, Dialog } from 'bits-ui';
 
   interface SearchArtifact {
     id: string;
@@ -38,28 +39,19 @@
   let query = $state('');
   let artifacts = $state<SearchArtifact[]>([]);
   let loading = $state(false);
-  let activeIndex = $state(0);
 
   let controller: AbortController | null = null;
   let debounceTimer: ReturnType<typeof setTimeout> | null = null;
 
-  let items = $derived<PaletteItem[]>([
-    ...(query.trim() === '' ? QUICK_ACTIONS : []),
-    ...artifacts.map((a) => ({
+  let artifactItems = $derived<PaletteItem[]>(
+    artifacts.map((a) => ({
       key: `artifact:${a.id}`,
       label: a.title,
       meta: a.tags.length > 0 ? a.tags.map((t) => `#${t}`).join(' ') : a.id,
       href: `/e/${encodeURIComponent(a.id)}`,
       kind: 'artifact' as const
     }))
-  ]);
-
-  let clampedIndex = $derived(items.length === 0 ? 0 : Math.min(activeIndex, items.length - 1));
-
-  function focusOnMount(node: HTMLInputElement) {
-    node.focus();
-    node.select();
-  }
+  );
 
   async function fetchResults(q: string) {
     controller?.abort();
@@ -71,7 +63,6 @@
       if (!res.ok) return;
       const body = (await res.json()) as { artifacts?: SearchArtifact[] };
       artifacts = body.artifacts ?? [];
-      activeIndex = 0;
     } catch (err) {
       if (err instanceof DOMException && err.name === 'AbortError') return;
     } finally {
@@ -86,60 +77,26 @@
     }, 150);
   }
 
-  function openPalette() {
-    open = true;
-    query = '';
-    activeIndex = 0;
-    void fetchResults('');
-  }
-
-  function closePalette() {
-    open = false;
-    if (debounceTimer) clearTimeout(debounceTimer);
-    controller?.abort();
+  function handleOpenChange(nextOpen: boolean) {
+    open = nextOpen;
+    if (nextOpen) {
+      query = '';
+      void fetchResults('');
+    } else {
+      if (debounceTimer) clearTimeout(debounceTimer);
+      controller?.abort();
+    }
   }
 
   function selectItem(item: PaletteItem) {
-    closePalette();
+    handleOpenChange(false);
     void goto(item.href);
   }
 
   function handleGlobalKeydown(event: KeyboardEvent) {
     if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
       event.preventDefault();
-      if (open) {
-        closePalette();
-      } else {
-        openPalette();
-      }
-      return;
-    }
-
-    if (!open) return;
-
-    if (event.key === 'Escape') {
-      event.preventDefault();
-      closePalette();
-    }
-  }
-
-  function handleInputKeydown(event: KeyboardEvent) {
-    if (event.key === 'ArrowDown') {
-      event.preventDefault();
-      if (items.length > 0) {
-        activeIndex = (clampedIndex + 1) % items.length;
-      }
-    } else if (event.key === 'ArrowUp') {
-      event.preventDefault();
-      if (items.length > 0) {
-        activeIndex = (clampedIndex - 1 + items.length) % items.length;
-      }
-    } else if (event.key === 'Enter') {
-      event.preventDefault();
-      const chosen = items[clampedIndex];
-      if (chosen) {
-        selectItem(chosen);
-      }
+      handleOpenChange(!open);
     }
   }
 
@@ -152,100 +109,128 @@
 
 <svelte:window onkeydown={handleGlobalKeydown} />
 
-{#if open}
-  <div
-    class="palette-backdrop"
-    role="presentation"
-    onclick={(event) => {
-      if (event.target === event.currentTarget) closePalette();
-    }}
-  >
-    <div class="palette" role="dialog" aria-modal="true" aria-label="Quick switcher">
-      <div class="palette-input-row">
-        <Search size={16} strokeWidth={2} class="palette-search-icon" aria-hidden="true" />
-        <input
-          {@attach focusOnMount}
-          type="text"
-          value={query}
-          oninput={handleInput}
-          onkeydown={handleInputKeydown}
-          placeholder="Jump to artifact or action…"
-          aria-label="Jump to artifact or action"
-          autocomplete="off"
-          spellcheck="false"
-        />
-        <kbd class="esc-kbd">Esc</kbd>
-      </div>
+<Dialog.Root {open} onOpenChange={handleOpenChange}>
+  <Dialog.Portal>
+    <Dialog.Overlay class="art-palette-backdrop" />
+    <Dialog.Content class="art-palette-dialog" aria-label="Quick switcher">
+      <Command.Root shouldFilter={false} loop class="art-palette-root">
+        <div class="art-palette-input-row">
+          <Search size={16} strokeWidth={2} class="art-palette-search-icon" aria-hidden="true" />
+          <Command.Input
+            value={query}
+            oninput={handleInput}
+            placeholder="Jump to artifact or action…"
+            aria-label="Jump to artifact or action"
+            class="art-palette-input"
+          />
+          <kbd class="art-palette-kbd">Esc</kbd>
+        </div>
 
-      <div class="palette-results" role="listbox" aria-label="Results">
-        {#if items.length === 0}
-          <p class="palette-empty">
-            {loading ? 'Searching…' : 'No matching artifacts.'}
-          </p>
-        {:else}
-          {#each items as item, idx (item.key)}
-            <button
-              type="button"
-              role="option"
-              aria-selected={idx === clampedIndex}
-              class="palette-item"
-              class:active={idx === clampedIndex}
-              onmouseenter={() => (activeIndex = idx)}
-              onclick={() => selectItem(item)}
-            >
-              <span class="palette-item-left">
-                {#if item.kind === 'new'}
-                  <Plus size={15} strokeWidth={2} aria-hidden="true" />
-                {:else if item.kind === 'images'}
-                  <Image size={15} strokeWidth={2} aria-hidden="true" />
-                {:else if item.kind === 'settings'}
-                  <Settings size={15} strokeWidth={2} aria-hidden="true" />
-                {:else}
-                  <FileText size={15} strokeWidth={1.85} aria-hidden="true" />
-                {/if}
-                <span class="palette-item-label">{item.label}</span>
-              </span>
-              {#if item.meta}
-                <span class="palette-item-meta">{item.meta}</span>
-              {/if}
-            </button>
-          {/each}
-        {/if}
-      </div>
+        <Command.List class="art-palette-results">
+          <Command.Viewport>
+            {#if query.trim() === ''}
+              <Command.Group>
+                <Command.GroupHeading class="art-palette-heading">Actions</Command.GroupHeading>
+                <Command.GroupItems>
+                  {#each QUICK_ACTIONS as item (item.key)}
+                    <Command.Item
+                      value={item.key}
+                      onSelect={() => selectItem(item)}
+                      class="art-palette-item"
+                    >
+                      <span class="art-palette-item-left">
+                        {#if item.kind === 'new'}
+                          <Plus size={15} strokeWidth={2} aria-hidden="true" />
+                        {:else if item.kind === 'images'}
+                          <Image size={15} strokeWidth={2} aria-hidden="true" />
+                        {:else}
+                          <Settings size={15} strokeWidth={2} aria-hidden="true" />
+                        {/if}
+                        <span class="art-palette-item-label">{item.label}</span>
+                      </span>
+                      {#if item.meta}
+                        <span class="art-palette-item-meta">{item.meta}</span>
+                      {/if}
+                    </Command.Item>
+                  {/each}
+                </Command.GroupItems>
+              </Command.Group>
+            {/if}
 
-      <div class="palette-footer">
-        <span><kbd>↑</kbd><kbd>↓</kbd> navigate</span>
-        <span><kbd>↵</kbd> open</span>
-        <span><kbd>Esc</kbd> close</span>
-      </div>
-    </div>
-  </div>
-{/if}
+            {#if artifactItems.length > 0}
+              <Command.Group>
+                <Command.GroupHeading class="art-palette-heading">
+                  {query.trim() === '' ? 'Recent artifacts' : 'Artifacts'}
+                </Command.GroupHeading>
+                <Command.GroupItems>
+                  {#each artifactItems as item (item.key)}
+                    <Command.Item
+                      value={item.key}
+                      onSelect={() => selectItem(item)}
+                      class="art-palette-item"
+                    >
+                      <span class="art-palette-item-left">
+                        <FileText size={15} strokeWidth={1.85} aria-hidden="true" />
+                        <span class="art-palette-item-label">{item.label}</span>
+                      </span>
+                      {#if item.meta}
+                        <span class="art-palette-item-meta">{item.meta}</span>
+                      {/if}
+                    </Command.Item>
+                  {/each}
+                </Command.GroupItems>
+              </Command.Group>
+            {:else if query.trim() !== ''}
+              <Command.Empty class="art-palette-empty">
+                {loading ? 'Searching…' : 'No matching artifacts.'}
+              </Command.Empty>
+            {/if}
+          </Command.Viewport>
+        </Command.List>
+
+        <div class="art-palette-footer">
+          <span>
+            <kbd class="art-palette-kbd">↑</kbd><kbd class="art-palette-kbd">↓</kbd> navigate
+          </span>
+          <span><kbd class="art-palette-kbd">↵</kbd> open</span>
+          <span><kbd class="art-palette-kbd">Esc</kbd> close</span>
+        </div>
+      </Command.Root>
+    </Dialog.Content>
+  </Dialog.Portal>
+</Dialog.Root>
 
 <style>
-  .palette-backdrop {
+  :global(.art-palette-backdrop) {
     position: fixed;
     inset: 0;
     z-index: 100;
-    display: flex;
-    align-items: flex-start;
-    justify-content: center;
-    padding: min(14vh, 7rem) 1rem 2rem;
     background: rgba(0, 0, 0, 0.45);
     backdrop-filter: blur(2px);
   }
 
-  .palette {
-    width: 100%;
-    max-width: 560px;
+  :global(.art-palette-dialog) {
+    position: fixed;
+    top: min(14vh, 7rem);
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 101;
+    width: min(560px, calc(100vw - 2rem));
     border: 1px solid var(--border);
     border-radius: 0.75rem;
     background: var(--bg);
+    color: var(--text);
     box-shadow: 0 20px 50px rgba(0, 0, 0, 0.28);
     overflow: hidden;
+    outline: none;
   }
 
-  .palette-input-row {
+  :global(.art-palette-root) {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .art-palette-input-row {
     display: flex;
     align-items: center;
     gap: 0.65rem;
@@ -253,12 +238,12 @@
     border-bottom: 1px solid var(--border);
   }
 
-  :global(.palette-search-icon) {
+  :global(.art-palette-search-icon) {
     flex-shrink: 0;
     color: var(--text-muted);
   }
 
-  .palette-input-row input {
+  :global(.art-palette-input) {
     flex: 1;
     min-width: 0;
     border: 0;
@@ -269,12 +254,11 @@
     outline: none;
   }
 
-  .palette-input-row input::placeholder {
+  :global(.art-palette-input::placeholder) {
     color: var(--text-muted);
   }
 
-  .esc-kbd,
-  .palette-footer kbd {
+  .art-palette-kbd {
     padding: 0.1rem 0.4rem;
     border: 1px solid var(--border);
     border-radius: 0.3rem;
@@ -285,42 +269,48 @@
     font-size: 0.7rem;
   }
 
-  .palette-results {
+  :global(.art-palette-results) {
     max-height: 340px;
     overflow-y: auto;
     padding: 0.4rem;
   }
 
-  .palette-empty {
-    margin: 0;
+  :global(.art-palette-heading) {
+    padding: 0.45rem 0.75rem 0.25rem;
+    font-size: 0.7rem;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+  }
+
+  :global(.art-palette-empty) {
     padding: 1.5rem 1rem;
     text-align: center;
     font-size: 0.875rem;
     color: var(--text-muted);
   }
 
-  .palette-item {
+  :global(.art-palette-item) {
     width: 100%;
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 0.75rem;
     padding: 0.55rem 0.75rem;
-    border: 0;
     border-radius: 0.5rem;
-    background: transparent;
     color: var(--text);
-    font: inherit;
     font-size: 0.9rem;
-    text-align: left;
     cursor: pointer;
+    user-select: none;
+    outline: none;
   }
 
-  .palette-item.active {
+  :global(.art-palette-item[data-selected]) {
     background: var(--surface);
   }
 
-  .palette-item-left {
+  .art-palette-item-left {
     display: inline-flex;
     align-items: center;
     gap: 0.6rem;
@@ -328,18 +318,18 @@
     color: var(--text-muted);
   }
 
-  .palette-item.active .palette-item-left {
+  :global(.art-palette-item[data-selected]) .art-palette-item-left {
     color: var(--text);
   }
 
-  .palette-item-label {
+  .art-palette-item-label {
     color: var(--text);
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
 
-  .palette-item-meta {
+  .art-palette-item-meta {
     flex-shrink: 0;
     max-width: 40%;
     overflow: hidden;
@@ -349,7 +339,7 @@
     color: var(--text-muted);
   }
 
-  .palette-footer {
+  .art-palette-footer {
     display: flex;
     align-items: center;
     gap: 1rem;
@@ -360,7 +350,7 @@
     color: var(--text-muted);
   }
 
-  .palette-footer span {
+  .art-palette-footer span {
     display: inline-flex;
     align-items: center;
     gap: 0.3rem;

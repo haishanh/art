@@ -3,6 +3,13 @@
 - **Language**: TypeScript
 - **Package Manager**: pnpm
 - **Add-ons**: vitest, playwright, enhanced-img, devtools, sveltekit-adapter, mdsvex, ai-tools, experimental
+- **UI Primitives**: `bits-ui` (headless Svelte 5 components)
+
+## UI Components (Bits UI)
+
+- Prefer **`bits-ui`** primitives as the base for interactive UI components (dialogs, command palettes, popovers, dropdown menus, selects, alert dialogs, collapsibles, tooltips, tabs, switches, etc.) rather than hand-rolling accessibility, focus trapping, and keyboard behavior.
+- Style Bits UI primitives with our existing CSS custom properties in `src/lib/styles/theme.css` (and `data-*` state attributes such as `[data-selected]`, `[data-state="open"]`, `[data-highlighted]`).
+- When implementing or updating a Bits UI component, consult the LLM-friendly docs index at `https://www.bits-ui.com/llms.txt` and fetch the specific component's markdown doc (e.g., `https://bits-ui.com/docs/components/dialog/llms.txt` or `https://bits-ui.com/docs/components/command/llms.txt`) for exact Svelte 5 APIs and props.
 
 ---
 

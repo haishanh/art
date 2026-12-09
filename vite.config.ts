@@ -76,7 +76,7 @@ export default defineConfig({
   environments: {
     ssr: {
       optimizeDeps: {
-        exclude: ['@lucide/svelte', '@sveltejs/kit', 'svelte']
+        exclude: ['@lucide/svelte', '@sveltejs/kit', 'bits-ui', 'svelte']
       }
     }
   }
