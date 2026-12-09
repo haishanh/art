@@ -25,6 +25,7 @@ import {
   verifyOwnerPassword
 } from './auth';
 import { handle } from '../../hooks.server';
+import { checkLoginRateLimit, clearLoginFailures, recordLoginFailure } from './rate-limit';
 
 let env: ReturnType<typeof createTestEnv>;
 
@@ -232,5 +233,37 @@ describe('auth & OAuth 2.1', () => {
       resolve
     });
     expect(mcpAuth.status).toBe(200);
+  });
+
+  it('rate limits repeated login failures with exponential backoff and resets on success', async () => {
+    const ip = '203.0.113.42';
+    const t0 = Date.UTC(2026, 11, 9, 12, 0, 0);
+
+    // First 4 failures are allowed
+    for (let i = 0; i < 4; i++) {
+      const status = await recordLoginFailure(env.db, ip, t0 + i * 1000);
+      expect(status.allowed).toBe(true);
+    }
+
+    // 5th failure triggers 60s lockout
+    const fifth = await recordLoginFailure(env.db, ip, t0 + 5000);
+    expect(fifth.allowed).toBe(false);
+    expect(fifth.retryAfterSeconds).toBe(60);
+
+    const duringLock = await checkLoginRateLimit(env.db, ip, t0 + 30_000);
+    expect(duringLock.allowed).toBe(false);
+    expect(duringLock.retryAfterSeconds).toBe(35);
+
+    // After lockout expires, allowed again; 6th failure triggers 300s lockout
+    const afterLock = await checkLoginRateLimit(env.db, ip, t0 + 66_000);
+    expect(afterLock.allowed).toBe(true);
+
+    const sixth = await recordLoginFailure(env.db, ip, t0 + 66_000);
+    expect(sixth.allowed).toBe(false);
+    expect(sixth.retryAfterSeconds).toBe(300);
+
+    // Clearing on success resets lockout
+    await clearLoginFailures(env.db, ip);
+    expect((await checkLoginRateLimit(env.db, ip, t0 + 67_000)).allowed).toBe(true);
   });
 });

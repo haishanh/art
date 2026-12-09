@@ -19,9 +19,14 @@ export function createTestEnv(): {
   const migration1 = readFileSync(resolve(process.cwd(), 'migrations/0001_init.sql'), 'utf8');
   const migration2 = readFileSync(resolve(process.cwd(), 'migrations/0002_auth.sql'), 'utf8');
   const migration3 = readFileSync(resolve(process.cwd(), 'migrations/0003_fts.sql'), 'utf8');
+  const migration4 = readFileSync(
+    resolve(process.cwd(), 'migrations/0004_login_rate_limit.sql'),
+    'utf8'
+  );
   sqlite.exec(migration1);
   sqlite.exec(migration2);
   sqlite.exec(migration3);
+  sqlite.exec(migration4);
 
   const db = {
     prepare(query: string) {
