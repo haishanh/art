@@ -1,6 +1,6 @@
 <script lang="ts">
   import { goto } from '$app/navigation';
-  import { Search, X } from '@lucide/svelte';
+  import { ChevronLeft, ChevronRight, Search, X } from '@lucide/svelte';
   import type { PageProps } from './$types';
 
   let { data }: PageProps = $props();
@@ -8,6 +8,15 @@
   let searchInputEl: HTMLInputElement | undefined;
 
   let clearTagHref = $derived(data.query ? `/?q=${encodeURIComponent(data.query)}` : '/');
+
+  function pageHref(targetPage: number): string {
+    const params = new URLSearchParams();
+    if (data.query) params.set('q', data.query);
+    if (data.tag) params.set('tag', data.tag);
+    if (targetPage > 1) params.set('page', String(targetPage));
+    const qs = params.toString();
+    return qs ? `/?${qs}` : '/';
+  }
 
   function captureSearchInput(node: HTMLInputElement) {
     searchInputEl = node;
@@ -81,13 +90,13 @@
       <h1>Artifacts</h1>
       <p class="count">
         {#if data.query || data.tag}
-          {data.artifacts.length}
-          {data.artifacts.length === 1 ? 'result' : 'results'}
+          {data.total}
+          {data.total === 1 ? 'result' : 'results'}
           {#if data.query}for “{data.query}”{/if}
           {#if data.tag}in #{data.tag}{/if}
         {:else}
-          {data.artifacts.length}
-          {data.artifacts.length === 1 ? 'document' : 'documents'}
+          {data.total}
+          {data.total === 1 ? 'document' : 'documents'}
         {/if}
       </p>
     </div>
@@ -183,6 +192,36 @@
         </li>
       {/each}
     </ul>
+
+    {#if data.totalPages > 1}
+      <nav class="pagination" aria-label="Pagination">
+        {#if data.page > 1}
+          <a href={pageHref(data.page - 1)} class="page-btn">
+            <ChevronLeft size={15} strokeWidth={2} aria-hidden="true" />
+            <span>Previous</span>
+          </a>
+        {:else}
+          <span class="page-btn disabled" aria-disabled="true">
+            <ChevronLeft size={15} strokeWidth={2} aria-hidden="true" />
+            <span>Previous</span>
+          </span>
+        {/if}
+
+        <span class="page-info">Page {data.page} of {data.totalPages}</span>
+
+        {#if data.page < data.totalPages}
+          <a href={pageHref(data.page + 1)} class="page-btn">
+            <span>Next</span>
+            <ChevronRight size={15} strokeWidth={2} aria-hidden="true" />
+          </a>
+        {:else}
+          <span class="page-btn disabled" aria-disabled="true">
+            <span>Next</span>
+            <ChevronRight size={15} strokeWidth={2} aria-hidden="true" />
+          </span>
+        {/if}
+      </nav>
+    {/if}
   {/if}
 </main>
 
@@ -470,5 +509,49 @@
   .tag.active {
     background: var(--border);
     color: var(--text);
+  }
+
+  .pagination {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    margin-top: 1.75rem;
+    padding-top: 1.25rem;
+    border-top: 1px solid var(--border);
+  }
+
+  .page-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 0.42rem 0.85rem;
+    border: 1px solid var(--border);
+    border-radius: 9999px;
+    background: var(--bg);
+    color: var(--text);
+    font-size: 0.825rem;
+    font-weight: 500;
+    text-decoration: none;
+    transition:
+      border-color 120ms ease,
+      background-color 120ms ease;
+  }
+
+  .page-btn:not(.disabled):hover,
+  .page-btn:not(.disabled):focus-visible {
+    border-color: var(--border-quote);
+    background: var(--surface);
+  }
+
+  .page-btn.disabled {
+    color: var(--text-muted);
+    opacity: 0.45;
+    pointer-events: none;
+  }
+
+  .page-info {
+    font-size: 0.825rem;
+    color: var(--text-muted);
   }
 </style>

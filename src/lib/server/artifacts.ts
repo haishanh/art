@@ -176,6 +176,57 @@ export async function listArtifacts(
   return results.map(toArtifactSummary);
 }
 
+export async function countArtifacts(
+  db: D1Database,
+  options: { query?: string; tag?: string } = {}
+): Promise<number> {
+  const ftsQuery = options.query?.trim() ? buildFtsQuery(options.query) : null;
+
+  if (ftsQuery) {
+    const conditions = ['artifacts_fts MATCH ?'];
+    const params: unknown[] = [ftsQuery];
+
+    if (options.tag?.trim()) {
+      conditions.push('EXISTS (SELECT 1 FROM json_each(a.tags) WHERE value = ?)');
+      params.push(options.tag.trim());
+    }
+
+    const row = await db
+      .prepare(
+        `SELECT COUNT(*) AS count
+         FROM artifacts_fts
+         JOIN artifacts a ON a.id = artifacts_fts.artifact_id
+         WHERE ${conditions.join(' AND ')}`
+      )
+      .bind(...params)
+      .first<{ count: number }>();
+
+    return Number(row?.count ?? 0);
+  }
+
+  const conditions: string[] = [];
+  const params: unknown[] = [];
+
+  if (options.query?.trim()) {
+    const pattern = `%${options.query.trim()}%`;
+    conditions.push('(title LIKE ? OR content LIKE ?)');
+    params.push(pattern, pattern);
+  }
+
+  if (options.tag?.trim()) {
+    conditions.push('EXISTS (SELECT 1 FROM json_each(artifacts.tags) WHERE value = ?)');
+    params.push(options.tag.trim());
+  }
+
+  const whereClause = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';
+  const row = await db
+    .prepare(`SELECT COUNT(*) AS count FROM artifacts ${whereClause}`)
+    .bind(...params)
+    .first<{ count: number }>();
+
+  return Number(row?.count ?? 0);
+}
+
 export async function getArtifact(db: D1Database, id: string): Promise<Artifact | null> {
   const row = await db
     .prepare('SELECT id, title, content, tags, created_at, updated_at FROM artifacts WHERE id = ?')
