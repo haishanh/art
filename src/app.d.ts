@@ -5,6 +5,7 @@ declare global {
     // interface Error {}
     interface Locals {
       theme: 'system' | 'light' | 'dark';
+      authenticated: boolean;
     }
     // interface PageData {}
     // interface PageState {}

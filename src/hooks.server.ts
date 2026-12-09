@@ -1,9 +1,84 @@
+import { redirect } from '@sveltejs/kit';
 import type { Handle } from '@sveltejs/kit/hooks';
+import {
+  SESSION_COOKIE_NAME,
+  buildWwwAuthenticateHeader,
+  extractBearerToken,
+  validateAccessToken,
+  validateSession
+} from '#lib/server/auth.ts';
+import { getEnv } from '#lib/server/cf-env.ts';
+
+function isPublicPath(pathname: string): boolean {
+  return (
+    pathname === '/login' ||
+    pathname.startsWith('/.well-known/') ||
+    pathname === '/oauth/register' ||
+    pathname === '/oauth/token' ||
+    pathname === '/oauth/revoke'
+  );
+}
 
 export const handle: Handle = async ({ event, resolve }) => {
-  const raw = event.cookies.get('theme');
-  const theme = raw === 'light' || raw === 'dark' ? raw : 'system';
+  const { url, cookies, request } = event;
+  const rawTheme = cookies.get('theme');
+  const theme = rawTheme === 'light' || rawTheme === 'dark' ? rawTheme : 'system';
   event.locals.theme = theme;
+  event.locals.authenticated = false;
+
+  const db = getEnv().DB;
+  const sessionToken = cookies.get(SESSION_COOKIE_NAME);
+  const hasSession = db ? await validateSession(db, sessionToken) : false;
+  event.locals.authenticated = hasSession;
+
+  const pathname = url.pathname;
+
+  if (pathname === '/mcp' || pathname.startsWith('/mcp/')) {
+    if (request.method === 'OPTIONS') {
+      return new Response(null, {
+        status: 204,
+        headers: {
+          'access-control-allow-origin': '*',
+          'access-control-allow-methods': 'GET, POST, DELETE, OPTIONS',
+          'access-control-allow-headers': 'content-type, accept, authorization, mcp-session-id'
+        }
+      });
+    }
+
+    const bearer = extractBearerToken(request);
+    const validToken = db ? await validateAccessToken(db, bearer, `${url.origin}/mcp`) : null;
+
+    if (!validToken) {
+      return new Response(
+        JSON.stringify({
+          error: 'unauthorized',
+          error_description: 'Valid OAuth 2.1 Bearer token required.'
+        }),
+        {
+          status: 401,
+          headers: {
+            'content-type': 'application/json',
+            'www-authenticate': buildWwwAuthenticateHeader(url.origin),
+            'access-control-allow-origin': '*'
+          }
+        }
+      );
+    }
+
+    event.locals.authenticated = true;
+  } else if (pathname.startsWith('/images/')) {
+    if (!hasSession) {
+      const bearer = extractBearerToken(request);
+      const validToken = db ? await validateAccessToken(db, bearer) : null;
+      if (!validToken) {
+        return new Response('Unauthorized', { status: 401 });
+      }
+      event.locals.authenticated = true;
+    }
+  } else if (!isPublicPath(pathname) && !hasSession) {
+    const next = encodeURIComponent(pathname + url.search);
+    redirect(303, `/login?next=${next}`);
+  }
 
   return resolve(event, {
     transformPageChunk: ({ html }) =>
