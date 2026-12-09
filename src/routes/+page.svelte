@@ -69,6 +69,7 @@
     </div>
     <div class="header-actions">
       <a href="/new" class="header-btn primary">New</a>
+      <a href="/images" class="header-btn">Images</a>
       <a href="/settings" class="header-btn">Settings</a>
       <form method="POST" action="/logout">
         <button type="submit" class="header-btn">Sign out</button>
