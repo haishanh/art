@@ -1,3 +1,5 @@
+import { buildFtsQuery, deleteArtifactFts, upsertArtifactFts } from './search.ts';
+
 export interface ArtifactRow {
   id: string;
   title: string;
@@ -110,6 +112,33 @@ export async function listArtifacts(
   const limit = Math.min(Math.max(options.limit ?? 50, 1), 200);
   const offset = Math.max(options.offset ?? 0, 0);
 
+  const ftsQuery = options.query?.trim() ? buildFtsQuery(options.query) : null;
+
+  if (ftsQuery) {
+    const conditions = ['artifacts_fts MATCH ?'];
+    const params: unknown[] = [ftsQuery];
+
+    if (options.tag?.trim()) {
+      conditions.push('EXISTS (SELECT 1 FROM json_each(a.tags) WHERE value = ?)');
+      params.push(options.tag.trim());
+    }
+
+    const sql = `SELECT a.id, a.title, a.tags, a.created_at, a.updated_at
+      FROM artifacts_fts
+      JOIN artifacts a ON a.id = artifacts_fts.artifact_id
+      WHERE ${conditions.join(' AND ')}
+      ORDER BY bm25(artifacts_fts, 0.0, 5.0, 1.0, 2.0), a.updated_at DESC
+      LIMIT ? OFFSET ?`;
+    params.push(limit, offset);
+
+    const { results } = await db
+      .prepare(sql)
+      .bind(...params)
+      .all<Omit<ArtifactRow, 'content'>>();
+
+    return results.map(toArtifactSummary);
+  }
+
   const conditions: string[] = [];
   const params: unknown[] = [];
 
@@ -160,6 +189,8 @@ export async function createArtifact(
     .bind(id, input.title, input.content, JSON.stringify(tags), now, now)
     .run();
 
+  await upsertArtifactFts(db, { id, title: input.title, content: input.content, tags });
+
   return {
     id,
     title: input.title,
@@ -192,6 +223,8 @@ export async function updateArtifact(
     .prepare('UPDATE artifacts SET title = ?, content = ?, tags = ?, updated_at = ? WHERE id = ?')
     .bind(title, content, JSON.stringify(tags), updated_at, id)
     .run();
+
+  await upsertArtifactFts(db, { id, title, content, tags });
 
   return {
     ...existing,
@@ -287,6 +320,13 @@ export async function patchArtifact(
     throw new Error(`Conflict: artifact "${id}" was modified concurrently. Please retry.`);
   }
 
+  await upsertArtifactFts(db, {
+    id: existing.id,
+    title: existing.title,
+    content,
+    tags: existing.tags
+  });
+
   return {
     id: existing.id,
     title: existing.title,
@@ -324,6 +364,7 @@ export async function deleteArtifact(
     await db.prepare('DELETE FROM images WHERE artifact_id = ?').bind(id).run();
   }
 
+  await deleteArtifactFts(db, id);
   await db.prepare('DELETE FROM artifacts WHERE id = ?').bind(id).run();
 
   return { deleted: true, deletedImages };
