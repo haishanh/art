@@ -162,9 +162,17 @@
 
     blockquote {
       margin-left: 0;
-      padding: 0.25rem 1rem;
+      padding: 0.2rem 1rem;
       border-left: 3px solid var(--border-quote);
       color: var(--text-blockquote);
+    }
+
+    blockquote > :first-child {
+      margin-top: 0;
+    }
+
+    blockquote > :last-child {
+      margin-bottom: 0;
     }
 
     .mermaid-diagram {
