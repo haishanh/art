@@ -1,5 +1,7 @@
 <script lang="ts">
   import { ArrowLeft, Check, Copy, Trash2 } from '@lucide/svelte';
+  import ConfirmDialog from '#lib/components/ConfirmDialog.svelte';
+  import Tooltip from '#lib/components/Tooltip.svelte';
   import type { PageProps } from './$types';
 
   let { data }: PageProps = $props();
@@ -48,12 +50,19 @@
     </div>
 
     {#if data.orphanCount > 0}
-      <form method="POST" action="?/cleanupOrphans">
-        <button type="submit" class="danger-btn">
-          Clean up {data.orphanCount}
-          {data.orphanCount === 1 ? 'orphan' : 'orphans'}
-        </button>
-      </form>
+      <ConfirmDialog
+        title="Clean up {data.orphanCount} orphan {data.orphanCount === 1 ? 'image' : 'images'}?"
+        description="This permanently deletes all unreferenced images from the private R2 bucket and removes their metadata from D1."
+        confirmLabel="Delete {data.orphanCount === 1 ? 'orphan' : 'orphans'}"
+        formAction="?/cleanupOrphans"
+      >
+        {#snippet trigger({ props })}
+          <button {...props} type="button" class="danger-btn">
+            Clean up {data.orphanCount}
+            {data.orphanCount === 1 ? 'orphan' : 'orphans'}
+          </button>
+        {/snippet}
+      </ConfirmDialog>
     {/if}
   </header>
 
@@ -88,27 +97,35 @@
             </div>
 
             <div class="card-actions">
-              <button
-                type="button"
-                class={['action-btn', copiedKey === img.key && 'copied']}
-                onclick={() => copyMarkdown(img.key, img.filename, img.path)}
-                title="Copy markdown snippet"
-              >
-                {#if copiedKey === img.key}
-                  <Check size={14} strokeWidth={2.2} aria-hidden="true" />
-                  <span>Copied</span>
-                {:else}
-                  <Copy size={14} strokeWidth={2} aria-hidden="true" />
-                  <span>Markdown</span>
-                {/if}
-              </button>
+              <Tooltip label={copiedKey === img.key ? 'Copied!' : 'Copy markdown snippet'}>
+                {#snippet trigger({ props })}
+                  <button
+                    {...props}
+                    type="button"
+                    class={['action-btn', copiedKey === img.key && 'copied']}
+                    onclick={() => copyMarkdown(img.key, img.filename, img.path)}
+                  >
+                    {#if copiedKey === img.key}
+                      <Check size={14} strokeWidth={2.2} aria-hidden="true" />
+                      <span>Copied</span>
+                    {:else}
+                      <Copy size={14} strokeWidth={2} aria-hidden="true" />
+                      <span>Markdown</span>
+                    {/if}
+                  </button>
+                {/snippet}
+              </Tooltip>
 
               <form method="POST" action="?/deleteImage">
                 <input type="hidden" name="key" value={img.key} />
-                <button type="submit" class="action-btn delete" title="Delete image">
-                  <Trash2 size={14} strokeWidth={2} aria-hidden="true" />
-                  <span>Delete</span>
-                </button>
+                <Tooltip label="Delete image from R2">
+                  {#snippet trigger({ props })}
+                    <button {...props} type="submit" class="action-btn delete">
+                      <Trash2 size={14} strokeWidth={2} aria-hidden="true" />
+                      <span>Delete</span>
+                    </button>
+                  {/snippet}
+                </Tooltip>
               </form>
             </div>
           </div>

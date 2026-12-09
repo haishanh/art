@@ -1,10 +1,10 @@
 <script lang="ts">
   import { ArrowLeft } from '@lucide/svelte';
+  import ConfirmDialog from '#lib/components/ConfirmDialog.svelte';
   import MarkdownEditor from '#lib/components/MarkdownEditor.svelte';
   import type { PageProps } from './$types';
 
   let { data, form }: PageProps = $props();
-  let confirmingDelete = $state(false);
 
   let viewHref = $derived(`/e/${encodeURIComponent(data.artifact.id)}`);
   let initialTags = $derived(data.artifact.tags.join(', '));
@@ -77,24 +77,21 @@
     <h2>Delete artifact</h2>
     <p class="danger-desc">This permanently removes the markdown document from D1.</p>
 
-    {#if confirmingDelete}
-      <form method="POST" action="?/delete" class="delete-form">
-        <label class="checkbox-label">
-          <input type="checkbox" name="delete_images" />
-          <span>Also delete images linked to this artifact from R2</span>
-        </label>
-        <div class="actions">
-          <button type="submit" class="danger-btn-solid">Confirm delete</button>
-          <button type="button" class="secondary-btn" onclick={() => (confirmingDelete = false)}>
-            Cancel
-          </button>
-        </div>
-      </form>
-    {:else}
-      <button type="button" class="danger-btn" onclick={() => (confirmingDelete = true)}>
-        Delete artifact…
-      </button>
-    {/if}
+    <ConfirmDialog
+      title="Delete “{data.artifact.title}”?"
+      description="This permanently removes the markdown document from D1 and cannot be undone."
+      confirmLabel="Delete artifact"
+      formAction="?/delete"
+    >
+      {#snippet trigger({ props })}
+        <button {...props} type="button" class="danger-btn">Delete artifact…</button>
+      {/snippet}
+
+      <label class="checkbox-label">
+        <input type="checkbox" name="delete_images" />
+        <span>Also delete images linked to this artifact from R2</span>
+      </label>
+    </ConfirmDialog>
   </section>
 </main>
 
@@ -207,8 +204,7 @@
 
   .primary-btn,
   .secondary-btn,
-  .danger-btn,
-  .danger-btn-solid {
+  .danger-btn {
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -267,11 +263,6 @@
     color: var(--text-muted);
   }
 
-  .delete-form {
-    display: grid;
-    gap: 1rem;
-  }
-
   .checkbox-label {
     display: inline-flex;
     align-items: center;
@@ -291,15 +282,5 @@
   .danger-btn:focus-visible {
     background: rgba(239, 68, 68, 0.08);
     border-color: #ef4444;
-  }
-
-  .danger-btn-solid {
-    border: 1px solid transparent;
-    background: #ef4444;
-    color: #ffffff;
-  }
-
-  .danger-btn-solid:hover {
-    opacity: 0.9;
   }
 </style>
