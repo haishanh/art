@@ -1,4 +1,3 @@
-import { json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
 import { ALLOWED_IMAGE_TYPES, MAX_IMAGE_BYTES, uploadImageBytes } from '#lib/server/artifacts.ts';
 import { getEnv } from '#lib/server/cf-env.ts';
@@ -15,23 +14,26 @@ function sanitizeAltText(filename: string): string {
 export const POST: RequestHandler = async ({ request, url }) => {
   const { DB: db, IMAGES: images } = getEnv();
   if (!db || !images) {
-    return json({ error: 'Storage bindings (DB, IMAGES) are not configured.' }, { status: 500 });
+    return Response.json(
+      { error: 'Storage bindings (DB, IMAGES) are not configured.' },
+      { status: 500 }
+    );
   }
 
   let formData: FormData;
   try {
     formData = await request.formData();
   } catch {
-    return json({ error: 'Expected multipart/form-data request.' }, { status: 400 });
+    return Response.json({ error: 'Expected multipart/form-data request.' }, { status: 400 });
   }
 
   const file = formData.get('file');
   if (!(file instanceof File)) {
-    return json({ error: 'Missing image file in "file" field.' }, { status: 400 });
+    return Response.json({ error: 'Missing image file in "file" field.' }, { status: 400 });
   }
 
   if (!ALLOWED_IMAGE_TYPES.includes(file.type)) {
-    return json(
+    return Response.json(
       {
         error: `Unsupported image type "${file.type || 'unknown'}". Allowed: ${ALLOWED_IMAGE_TYPES.join(', ')}`
       },
@@ -40,11 +42,11 @@ export const POST: RequestHandler = async ({ request, url }) => {
   }
 
   if (file.size === 0) {
-    return json({ error: 'Image file cannot be empty.' }, { status: 400 });
+    return Response.json({ error: 'Image file cannot be empty.' }, { status: 400 });
   }
 
   if (file.size > MAX_IMAGE_BYTES) {
-    return json(
+    return Response.json(
       {
         error: `Image exceeds maximum allowed size of ${Math.round(MAX_IMAGE_BYTES / (1024 * 1024))} MiB.`
       },
@@ -68,7 +70,7 @@ export const POST: RequestHandler = async ({ request, url }) => {
     const alt = sanitizeAltText(record.filename);
     const markdown = `![${alt}](${record.path})`;
 
-    return json(
+    return Response.json(
       {
         key: record.key,
         path: record.path,
@@ -80,6 +82,6 @@ export const POST: RequestHandler = async ({ request, url }) => {
     );
   } catch (err) {
     const message = err instanceof Error ? err.message : 'Failed to upload image.';
-    return json({ error: message }, { status: 400 });
+    return Response.json({ error: message }, { status: 400 });
   }
 };
