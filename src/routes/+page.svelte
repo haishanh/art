@@ -159,7 +159,7 @@
 
   .search-icon {
     position: absolute;
-    left: 0.85rem;
+    left: 1rem;
     display: inline-flex;
     color: var(--text-muted);
     pointer-events: none;
@@ -168,9 +168,9 @@
   .search-input {
     width: 100%;
     box-sizing: border-box;
-    padding: 0.6rem 2.4rem 0.6rem 2.45rem;
+    padding: 0.6rem 2.6rem 0.6rem 2.65rem;
     border: 1px solid var(--border);
-    border-radius: 0.625rem;
+    border-radius: 9999px;
     background: var(--surface-subtle);
     color: var(--text);
     font: inherit;
