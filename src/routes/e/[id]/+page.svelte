@@ -2,6 +2,7 @@
   import { mount, unmount } from 'svelte';
   import type { Attachment } from 'svelte/attachments';
   import CopyCodeButton from '#lib/components/CopyCodeButton.svelte';
+  import TableOfContents from '#lib/components/TableOfContents.svelte';
   import type { PageProps } from './$types';
 
   let { data }: PageProps = $props();
@@ -53,32 +54,108 @@
   <title>{data.artifact.title}</title>
 </svelte:head>
 
-<article class="artifact-page">
-  <header class="artifact-header">
-    <h1>{data.artifact.title}</h1>
-    <div class="artifact-meta">
-      <time datetime={data.artifact.updated_at}>Updated {updatedLabel} UTC</time>
-      {#if data.artifact.tags.length > 0}
-        <ul class="tags" aria-label="Tags">
-          {#each data.artifact.tags as tag (tag)}
-            <li class="tag">{tag}</li>
-          {/each}
-        </ul>
-      {/if}
-    </div>
-  </header>
+<div class={['artifact-layout', data.toc.length > 0 && 'has-toc']}>
+  {#if data.toc.length > 0}
+    <aside class="toc-sidebar">
+      <TableOfContents items={data.toc} />
+    </aside>
+  {/if}
 
-  <div class="markdown-body" {@attach enhanceCodeBlocks(data.html)}>
-    <!-- eslint-disable-next-line svelte/no-at-html-tags -->
-    {@html data.html}
-  </div>
-</article>
+  <article class="artifact-page">
+    <header class="artifact-header">
+      <h1>{data.artifact.title}</h1>
+      <div class="artifact-meta">
+        <time datetime={data.artifact.updated_at}>Updated {updatedLabel} UTC</time>
+        {#if data.artifact.tags.length > 0}
+          <ul class="tags" aria-label="Tags">
+            {#each data.artifact.tags as tag (tag)}
+              <li class="tag">{tag}</li>
+            {/each}
+          </ul>
+        {/if}
+      </div>
+    </header>
+
+    {#if data.toc.length > 0}
+      <details class="toc-mobile">
+        <summary>On this page</summary>
+        <div class="toc-mobile-body">
+          <TableOfContents items={data.toc} />
+        </div>
+      </details>
+    {/if}
+
+    <div class="markdown-body" {@attach enhanceCodeBlocks(data.html)}>
+      <!-- eslint-disable-next-line svelte/no-at-html-tags -->
+      {@html data.html}
+    </div>
+  </article>
+</div>
 
 <style>
-  .artifact-page {
+  .artifact-layout {
     max-width: 760px;
     margin: 0 auto;
     padding: 2.5rem 1.5rem 4rem;
+  }
+
+  .artifact-layout.has-toc {
+    max-width: 1080px;
+    display: grid;
+    grid-template-columns: 220px minmax(0, 760px);
+    gap: 3rem;
+    align-items: start;
+    justify-content: center;
+  }
+
+  .toc-sidebar {
+    position: sticky;
+    top: 2.5rem;
+    max-height: calc(100vh - 5rem);
+    overflow-y: auto;
+  }
+
+  .toc-mobile {
+    display: none;
+    margin-bottom: 1.75rem;
+    padding: 0.75rem 1rem;
+    border: 1px solid var(--border);
+    border-radius: 0.5rem;
+    background: var(--surface-subtle);
+  }
+
+  .toc-mobile summary {
+    cursor: pointer;
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: var(--text);
+  }
+
+  .toc-mobile-body {
+    margin-top: 0.75rem;
+  }
+
+  .toc-mobile-body :global(.toc-title) {
+    display: none;
+  }
+
+  @media (max-width: 1040px) {
+    .artifact-layout.has-toc {
+      max-width: 760px;
+      display: block;
+    }
+
+    .toc-sidebar {
+      display: none;
+    }
+
+    .toc-mobile {
+      display: block;
+    }
+  }
+
+  .artifact-page {
+    min-width: 0;
     font-family: 'Allo', system-ui, sans-serif;
     color: var(--text);
     line-height: 1.7;
@@ -133,6 +210,7 @@
       margin-bottom: 0.6em;
       line-height: 1.3;
       letter-spacing: -0.015em;
+      scroll-margin-top: 2rem;
     }
 
     h2 {
