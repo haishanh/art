@@ -11,6 +11,9 @@ importers:
       '@fontsource-variable/jetbrains-mono':
         specifier: ^5.3.1
         version: 5.3.1
+      '@lucide/svelte':
+        specifier: ^1.88.0
+        version: 1.88.0(svelte@5.60.2)
       '@modelcontextprotocol/sdk':
         specifier: ^1.32.2
         version: 1.32.2(supports-color@10.2.2)(zod@4.6.7)
@@ -851,6 +854,11 @@ packages:
     resolution: {integrity: sha512-2BRXjS2uWLLmlPnlw9kvtCYJFSmnYqBhUyqf6dx7MheKhedGoz80rf4s0XTdGDVue2MLwnFqpcamcEnHi1HLeQ==}
     peerDependencies:
       zod: ^4.0.0
+
+  '@lucide/svelte@1.88.0':
+    resolution: {integrity: sha512-Qk8ryAov44f/WUUc1JHHdglzq13xzlI9yeqbsxCsOQ2Q3w5JrjXLLbI24CI9RLoLIIOhaG9T51sC0rc2AZUQOg==}
+    peerDependencies:
+      svelte: ^5
 
   '@mdsvex/parse@1.2.0':
     resolution: {integrity: sha512-I9OrivpH9aGrLVC+Psnb+YURockep6E47LmgHZ+OtPOfujHkt+gmCw25ceuDsn2dfZgZDDOI1NyoZaqJR2bCGA==}
@@ -3260,6 +3268,10 @@ snapshots:
   '@json-render/core@0.23.2(zod@4.6.7)':
     dependencies:
       zod: 4.6.7
+
+  '@lucide/svelte@1.88.0(svelte@5.60.2)':
+    dependencies:
+      svelte: 5.60.2
 
   '@mdsvex/parse@1.2.0': {}
 

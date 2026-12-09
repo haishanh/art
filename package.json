@@ -53,6 +53,7 @@
 	},
 	"dependencies": {
 		"@fontsource-variable/jetbrains-mono": "^5.3.1",
+		"@lucide/svelte": "^1.88.0",
 		"@modelcontextprotocol/sdk": "^1.32.2",
 		"@shikijs/rehype": "^4.6.1",
 		"allo-font": "^1.2.4",

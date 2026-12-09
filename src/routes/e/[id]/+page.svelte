@@ -1,4 +1,7 @@
 <script lang="ts">
+	import { mount, unmount } from 'svelte';
+	import type { Attachment } from 'svelte/attachments';
+	import CopyCodeButton from '#lib/components/CopyCodeButton.svelte';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
@@ -10,6 +13,40 @@
 			timeZone: 'UTC'
 		})
 	);
+
+	function enhanceCodeBlocks(_html: string): Attachment<HTMLElement> {
+		return (container) => {
+			const cleanups: Array<() => void> = [];
+
+			for (const pre of container.querySelectorAll('pre')) {
+				const wrapper = document.createElement('div');
+				wrapper.className = 'code-block';
+				pre.parentNode?.insertBefore(wrapper, pre);
+				wrapper.appendChild(pre);
+
+				const instance = mount(CopyCodeButton, {
+					target: wrapper,
+					props: {
+						getCode: () => pre.querySelector('code')?.textContent ?? pre.textContent ?? ''
+					}
+				});
+
+				cleanups.push(() => {
+					unmount(instance);
+					if (wrapper.parentNode) {
+						wrapper.parentNode.insertBefore(pre, wrapper);
+						wrapper.remove();
+					}
+				});
+			}
+
+			return () => {
+				for (const cleanup of cleanups) {
+					cleanup();
+				}
+			};
+		};
+	}
 </script>
 
 <svelte:head>
@@ -31,7 +68,7 @@
 		</div>
 	</header>
 
-	<div class="markdown-body">
+	<div class="markdown-body" {@attach enhanceCodeBlocks(data.html)}>
 		<!-- eslint-disable-next-line svelte/no-at-html-tags -->
 		{@html data.html}
 	</div>
@@ -133,6 +170,16 @@
 			background: #f4f4f5;
 			padding: 0.15em 0.35em;
 			border-radius: 0.25rem;
+		}
+
+		.code-block {
+			position: relative;
+			margin: 1em 0;
+		}
+
+		.code-block pre {
+			margin: 0;
+			padding-right: 3.25rem;
 		}
 
 		pre {
