@@ -46,7 +46,13 @@ describe('/e/[id] page server load', () => {
         '```',
         '',
         '> [!WARNING]',
-        '> Keep secrets out of git.'
+        '> Keep secrets out of git.',
+        '',
+        'Inline math $E = mc^2$ and display math:',
+        '',
+        '$$',
+        '\\int_0^1 x^2 \\, dx = \\frac{1}{3}',
+        '$$'
       ].join('\n')
     });
 
@@ -84,6 +90,8 @@ describe('/e/[id] page server load', () => {
     expect(result.html).toContain('class="callout callout-warning"');
     expect(result.html).toContain('<p class="callout-title">Warning</p>');
     expect(result.html).toContain('Keep secrets out of git.');
+    expect(result.html).toContain('class="katex"');
+    expect(result.html).toContain('class="katex-display"');
     expect(result.html).not.toContain('<script>');
     expect(result.html).not.toContain('javascript:');
   });

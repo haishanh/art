@@ -1,4 +1,5 @@
 <script lang="ts">
+  import 'katex/dist/katex.min.css';
   import { ArrowLeft } from '@lucide/svelte';
   import { mount, unmount } from 'svelte';
   import type { Attachment } from 'svelte/attachments';
@@ -387,6 +388,12 @@
     .mermaid-diagram svg {
       max-width: 100%;
       height: auto;
+    }
+
+    .katex-display {
+      overflow-x: auto;
+      overflow-y: hidden;
+      padding: 0.4rem 0;
     }
 
     .callout {
