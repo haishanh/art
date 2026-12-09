@@ -191,10 +191,18 @@
       height: auto;
     }
 
+    .katex {
+      font-size: 1.08em;
+    }
+
     .katex-display {
       overflow-x: auto;
       overflow-y: hidden;
       padding: 0.4rem 0;
+    }
+
+    .katex-display .katex {
+      font-size: 1.15em;
     }
 
     .callout {
