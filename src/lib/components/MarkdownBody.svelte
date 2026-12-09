@@ -51,7 +51,7 @@
 
 <style>
   .markdown-body :global {
-    :first-child {
+    > :first-child {
       margin-top: 0;
     }
 
