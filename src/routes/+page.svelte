@@ -1,2 +1,179 @@
-<h1>Welcome to SvelteKit</h1>
-<p>Visit <a href="https://svelte.dev/docs/kit">svelte.dev/docs/kit</a> to read the documentation</p>
+<script lang="ts">
+  import type { PageProps } from './$types';
+
+  let { data }: PageProps = $props();
+
+  function formatDate(iso: string): string {
+    return new Date(iso).toLocaleDateString('en-US', {
+      dateStyle: 'medium',
+      timeZone: 'UTC'
+    });
+  }
+</script>
+
+<svelte:head>
+  <title>Artifacts</title>
+</svelte:head>
+
+<main class="home">
+  <header class="home-header">
+    <div>
+      <h1>Artifacts</h1>
+      <p class="count">
+        {data.artifacts.length}
+        {data.artifacts.length === 1 ? 'document' : 'documents'}
+      </p>
+    </div>
+    <form method="POST" action="/logout">
+      <button type="submit" class="logout-btn">Sign out</button>
+    </form>
+  </header>
+
+  {#if data.artifacts.length === 0}
+    <p class="empty">No artifacts yet. Create one via the MCP server at <code>/mcp</code>.</p>
+  {:else}
+    <ul class="artifact-list">
+      {#each data.artifacts as artifact (artifact.id)}
+        <li class="artifact-item">
+          <a href="/e/{encodeURIComponent(artifact.id)}" class="artifact-link">
+            <span class="artifact-title">{artifact.title}</span>
+            <span class="artifact-meta">
+              <time datetime={artifact.updated_at}>{formatDate(artifact.updated_at)}</time>
+              {#if artifact.tags.length > 0}
+                <span class="tags">
+                  {#each artifact.tags as tag (tag)}
+                    <span class="tag">{tag}</span>
+                  {/each}
+                </span>
+              {/if}
+            </span>
+          </a>
+        </li>
+      {/each}
+    </ul>
+  {/if}
+</main>
+
+<style>
+  .home {
+    max-width: 760px;
+    margin: 0 auto;
+    padding: 2.5rem 1.5rem 4rem;
+  }
+
+  .home-header {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 1rem;
+    margin-bottom: 2rem;
+    padding-bottom: 1.25rem;
+    border-bottom: 1px solid var(--border);
+  }
+
+  h1 {
+    margin: 0;
+    font-size: 2rem;
+    line-height: 1.2;
+    letter-spacing: -0.02em;
+  }
+
+  .count {
+    margin: 0.35rem 0 0;
+    font-size: 0.875rem;
+    color: var(--text-muted);
+  }
+
+  .logout-btn {
+    padding: 0.4rem 0.8rem;
+    border: 1px solid var(--border);
+    border-radius: 9999px;
+    background: var(--bg);
+    color: var(--text-muted);
+    font: inherit;
+    font-size: 0.825rem;
+    cursor: pointer;
+    transition:
+      color 120ms ease,
+      border-color 120ms ease,
+      background-color 120ms ease;
+  }
+
+  .logout-btn:hover,
+  .logout-btn:focus-visible {
+    color: var(--text);
+    border-color: var(--border-quote);
+    background: var(--surface);
+  }
+
+  .empty {
+    color: var(--text-muted);
+    font-size: 0.95rem;
+  }
+
+  .empty code {
+    background: var(--code-bg);
+    padding: 0.15em 0.35em;
+    border-radius: 0.25rem;
+    font-size: 0.9em;
+  }
+
+  .artifact-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    gap: 0.5rem;
+  }
+
+  .artifact-link {
+    display: flex;
+    flex-direction: column;
+    gap: 0.4rem;
+    padding: 0.95rem 1.1rem;
+    border: 1px solid var(--border);
+    border-radius: 0.625rem;
+    background: var(--bg);
+    color: inherit;
+    text-decoration: none;
+    transition:
+      border-color 120ms ease,
+      background-color 120ms ease;
+  }
+
+  .artifact-link:hover,
+  .artifact-link:focus-visible {
+    border-color: var(--border-quote);
+    background: var(--surface-subtle);
+  }
+
+  .artifact-title {
+    font-size: 1.05rem;
+    font-weight: 500;
+    line-height: 1.35;
+  }
+
+  .artifact-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.65rem;
+    font-size: 0.825rem;
+    color: var(--text-muted);
+  }
+
+  .tags {
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+  }
+
+  .tag {
+    padding: 0.1rem 0.5rem;
+    border-radius: 9999px;
+    background: var(--surface);
+    color: var(--tag-text);
+    font-size: 0.725rem;
+    font-weight: 500;
+  }
+</style>

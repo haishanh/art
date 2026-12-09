@@ -1,0 +1,39 @@
+import { describe, it, expect, vi } from 'vitest';
+import { createArtifact } from '#lib/server/artifacts.ts';
+import { createTestEnv } from './mcp/test-env';
+
+const mockEnv: { DB?: D1Database } = {};
+
+vi.mock('#lib/server/cf-env.ts', () => ({
+  getEnv: () => mockEnv
+}));
+
+import { load } from './+page.server';
+
+describe('/ home page server load', () => {
+  it('lists existing artifacts from D1', async () => {
+    const env = createTestEnv();
+    mockEnv.DB = env.db;
+
+    await createArtifact(env.db, {
+      id: 'first-doc',
+      title: 'First Doc',
+      content: '# First',
+      tags: ['intro']
+    });
+    await createArtifact(env.db, {
+      id: 'second-doc',
+      title: 'Second Doc',
+      content: '# Second',
+      tags: ['notes']
+    });
+
+    const result = await load({} as unknown as Parameters<typeof load>[0]);
+    if (!result) throw new Error('Expected load result');
+
+    expect(result.artifacts).toHaveLength(2);
+    expect(result.artifacts.map((a: { id: string }) => a.id)).toEqual(
+      expect.arrayContaining(['first-doc', 'second-doc'])
+    );
+  });
+});
