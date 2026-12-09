@@ -1,0 +1,440 @@
+export interface ArtifactRow {
+	id: string;
+	title: string;
+	content: string;
+	tags: string;
+	created_at: string;
+	updated_at: string;
+}
+
+export interface ArtifactSummary {
+	id: string;
+	title: string;
+	tags: string[];
+	created_at: string;
+	updated_at: string;
+}
+
+export interface Artifact extends ArtifactSummary {
+	content: string;
+}
+
+export interface ImageRow {
+	key: string;
+	artifact_id: string | null;
+	filename: string;
+	content_type: string;
+	size: number;
+	created_at: string;
+}
+
+export interface ImageRecord extends ImageRow {
+	path: string;
+	url: string;
+}
+
+const IMAGE_EXTENSIONS: Record<string, string> = {
+	'image/png': 'png',
+	'image/jpeg': 'jpg',
+	'image/webp': 'webp',
+	'image/gif': 'gif',
+	'image/svg+xml': 'svg',
+	'image/avif': 'avif'
+};
+
+export const ALLOWED_IMAGE_TYPES = Object.keys(IMAGE_EXTENSIONS) as [string, ...string[]];
+
+const MAX_IMAGE_BYTES = 10 * 1024 * 1024; // 10 MiB
+
+function parseTags(raw: string): string[] {
+	try {
+		const parsed = JSON.parse(raw);
+		return Array.isArray(parsed) ? parsed.filter((t): t is string => typeof t === 'string') : [];
+	} catch {
+		return [];
+	}
+}
+
+function toArtifactSummary(row: Omit<ArtifactRow, 'content'>): ArtifactSummary {
+	return {
+		id: row.id,
+		title: row.title,
+		tags: parseTags(row.tags),
+		created_at: row.created_at,
+		updated_at: row.updated_at
+	};
+}
+
+function toArtifact(row: ArtifactRow): Artifact {
+	return {
+		...toArtifactSummary(row),
+		content: row.content
+	};
+}
+
+function toImageRecord(row: ImageRow, origin: string): ImageRecord {
+	const path = `/images/${encodeURIComponent(row.key)}`;
+	return {
+		...row,
+		path,
+		url: `${origin}${path}`
+	};
+}
+
+function sanitizeId(raw: string): string {
+	const cleaned = raw
+		.trim()
+		.toLowerCase()
+		.replace(/[^a-z0-9-_]+/g, '-')
+		.replace(/^-+|-+$/g, '');
+	if (!cleaned) {
+		throw new Error('Artifact id must contain at least one alphanumeric character.');
+	}
+	return cleaned;
+}
+
+function decodeBase64(base64: string): Uint8Array {
+	const cleaned = base64.replace(/^data:[^;]+;base64,/, '').replace(/\s+/g, '');
+	const binary = atob(cleaned);
+	const bytes = new Uint8Array(binary.length);
+	for (let i = 0; i < binary.length; i++) {
+		bytes[i] = binary.charCodeAt(i);
+	}
+	return bytes;
+}
+
+export async function listArtifacts(
+	db: D1Database,
+	options: { query?: string; tag?: string; limit?: number; offset?: number } = {}
+): Promise<ArtifactSummary[]> {
+	const limit = Math.min(Math.max(options.limit ?? 50, 1), 200);
+	const offset = Math.max(options.offset ?? 0, 0);
+
+	const conditions: string[] = [];
+	const params: unknown[] = [];
+
+	if (options.query?.trim()) {
+		const pattern = `%${options.query.trim()}%`;
+		conditions.push('(title LIKE ? OR content LIKE ?)');
+		params.push(pattern, pattern);
+	}
+
+	if (options.tag?.trim()) {
+		conditions.push('EXISTS (SELECT 1 FROM json_each(artifacts.tags) WHERE value = ?)');
+		params.push(options.tag.trim());
+	}
+
+	const whereClause = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';
+	const sql = `SELECT id, title, tags, created_at, updated_at FROM artifacts ${whereClause} ORDER BY updated_at DESC LIMIT ? OFFSET ?`;
+	params.push(limit, offset);
+
+	const { results } = await db
+		.prepare(sql)
+		.bind(...params)
+		.all<Omit<ArtifactRow, 'content'>>();
+
+	return results.map(toArtifactSummary);
+}
+
+export async function getArtifact(db: D1Database, id: string): Promise<Artifact | null> {
+	const row = await db
+		.prepare('SELECT id, title, content, tags, created_at, updated_at FROM artifacts WHERE id = ?')
+		.bind(id)
+		.first<ArtifactRow>();
+
+	return row ? toArtifact(row) : null;
+}
+
+export async function createArtifact(
+	db: D1Database,
+	input: { id?: string; title: string; content: string; tags?: string[] }
+): Promise<Artifact> {
+	const id = input.id ? sanitizeId(input.id) : crypto.randomUUID();
+	const now = new Date().toISOString();
+	const tags = [...new Set((input.tags ?? []).map((t) => t.trim()).filter(Boolean))];
+
+	await db
+		.prepare(
+			'INSERT INTO artifacts (id, title, content, tags, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)'
+		)
+		.bind(id, input.title, input.content, JSON.stringify(tags), now, now)
+		.run();
+
+	return {
+		id,
+		title: input.title,
+		content: input.content,
+		tags,
+		created_at: now,
+		updated_at: now
+	};
+}
+
+export async function updateArtifact(
+	db: D1Database,
+	id: string,
+	patch: { title?: string; content?: string; tags?: string[] }
+): Promise<Artifact | null> {
+	const existing = await getArtifact(db, id);
+	if (!existing) {
+		return null;
+	}
+
+	const title = patch.title ?? existing.title;
+	const content = patch.content ?? existing.content;
+	const tags =
+		patch.tags !== undefined
+			? [...new Set(patch.tags.map((t) => t.trim()).filter(Boolean))]
+			: existing.tags;
+	const updated_at = new Date().toISOString();
+
+	await db
+		.prepare('UPDATE artifacts SET title = ?, content = ?, tags = ?, updated_at = ? WHERE id = ?')
+		.bind(title, content, JSON.stringify(tags), updated_at, id)
+		.run();
+
+	return {
+		...existing,
+		title,
+		content,
+		tags,
+		updated_at
+	};
+}
+
+export interface PatchEdit {
+	old_text: string;
+	new_text: string;
+	replace_all?: boolean;
+}
+
+export interface PatchArtifactResult {
+	id: string;
+	title: string;
+	updated_at: string;
+	edits_applied: number;
+	total_replacements: number;
+	content_length: number;
+}
+
+function countOccurrences(haystack: string, needle: string): number {
+	let count = 0;
+	let pos = 0;
+	while ((pos = haystack.indexOf(needle, pos)) !== -1) {
+		count++;
+		pos += needle.length;
+	}
+	return count;
+}
+
+export async function patchArtifact(
+	db: D1Database,
+	id: string,
+	edits: PatchEdit[],
+	options: { expected_updated_at?: string } = {}
+): Promise<PatchArtifactResult> {
+	if (edits.length === 0) {
+		throw new Error('At least one edit is required.');
+	}
+
+	const existing = await getArtifact(db, id);
+	if (!existing) {
+		throw new Error(`Artifact "${id}" not found.`);
+	}
+
+	if (options.expected_updated_at && existing.updated_at !== options.expected_updated_at) {
+		throw new Error(
+			`Conflict: artifact "${id}" was modified (expected updated_at "${options.expected_updated_at}", actual "${existing.updated_at}").`
+		);
+	}
+
+	let content = existing.content;
+	let total_replacements = 0;
+
+	for (let i = 0; i < edits.length; i++) {
+		const { old_text, new_text, replace_all = false } = edits[i];
+		if (!old_text) {
+			throw new Error(`Edit #${i + 1} failed: old_text must not be empty.`);
+		}
+
+		const matches = countOccurrences(content, old_text);
+		if (matches === 0) {
+			throw new Error(`Edit #${i + 1} failed: old_text was not found in artifact "${id}".`);
+		}
+		if (matches > 1 && !replace_all) {
+			throw new Error(
+				`Edit #${i + 1} failed: old_text matched ${matches} times; include more surrounding context or set replace_all: true.`
+			);
+		}
+
+		if (replace_all) {
+			content = content.split(old_text).join(new_text);
+			total_replacements += matches;
+		} else {
+			const idx = content.indexOf(old_text);
+			content = content.slice(0, idx) + new_text + content.slice(idx + old_text.length);
+			total_replacements += 1;
+		}
+	}
+
+	const updated_at = new Date().toISOString();
+	const result = await db
+		.prepare('UPDATE artifacts SET content = ?, updated_at = ? WHERE id = ? AND updated_at = ?')
+		.bind(content, updated_at, id, existing.updated_at)
+		.run();
+
+	if ((result.meta?.changes ?? 0) === 0) {
+		throw new Error(`Conflict: artifact "${id}" was modified concurrently. Please retry.`);
+	}
+
+	return {
+		id: existing.id,
+		title: existing.title,
+		updated_at,
+		edits_applied: edits.length,
+		total_replacements,
+		content_length: content.length
+	};
+}
+
+export async function deleteArtifact(
+	db: D1Database,
+	images: R2Bucket,
+	id: string,
+	options: { deleteImages?: boolean } = {}
+): Promise<{ deleted: boolean; deletedImages: string[] }> {
+	const existing = await getArtifact(db, id);
+	if (!existing) {
+		return { deleted: false, deletedImages: [] };
+	}
+
+	const deletedImages: string[] = [];
+
+	if (options.deleteImages) {
+		const { results } = await db
+			.prepare('SELECT key FROM images WHERE artifact_id = ?')
+			.bind(id)
+			.all<{ key: string }>();
+
+		for (const row of results) {
+			await images.delete(row.key);
+			deletedImages.push(row.key);
+		}
+
+		await db.prepare('DELETE FROM images WHERE artifact_id = ?').bind(id).run();
+	}
+
+	await db.prepare('DELETE FROM artifacts WHERE id = ?').bind(id).run();
+
+	return { deleted: true, deletedImages };
+}
+
+export async function uploadImage(
+	db: D1Database,
+	images: R2Bucket,
+	origin: string,
+	input: {
+		data_base64: string;
+		content_type: string;
+		filename?: string;
+		artifact_id?: string;
+	}
+): Promise<ImageRecord> {
+	const ext = IMAGE_EXTENSIONS[input.content_type];
+	if (!ext) {
+		throw new Error(
+			`Unsupported image content_type "${input.content_type}". Allowed: ${ALLOWED_IMAGE_TYPES.join(', ')}`
+		);
+	}
+
+	const bytes = decodeBase64(input.data_base64);
+	if (bytes.byteLength === 0) {
+		throw new Error('Image data cannot be empty.');
+	}
+	if (bytes.byteLength > MAX_IMAGE_BYTES) {
+		throw new Error(`Image exceeds maximum allowed size of ${MAX_IMAGE_BYTES} bytes.`);
+	}
+
+	if (input.artifact_id) {
+		const artifact = await getArtifact(db, input.artifact_id);
+		if (!artifact) {
+			throw new Error(`Artifact "${input.artifact_id}" not found.`);
+		}
+	}
+
+	const key = `${crypto.randomUUID()}.${ext}`;
+	const filename = input.filename?.trim() || key;
+	const created_at = new Date().toISOString();
+
+	await images.put(key, bytes, {
+		httpMetadata: {
+			contentType: input.content_type
+		},
+		customMetadata: {
+			filename,
+			...(input.artifact_id ? { artifact_id: input.artifact_id } : {})
+		}
+	});
+
+	await db
+		.prepare(
+			'INSERT INTO images (key, artifact_id, filename, content_type, size, created_at) VALUES (?, ?, ?, ?, ?, ?)'
+		)
+		.bind(key, input.artifact_id ?? null, filename, input.content_type, bytes.byteLength, created_at)
+		.run();
+
+	return toImageRecord(
+		{
+			key,
+			artifact_id: input.artifact_id ?? null,
+			filename,
+			content_type: input.content_type,
+			size: bytes.byteLength,
+			created_at
+		},
+		origin
+	);
+}
+
+export async function listImages(
+	db: D1Database,
+	origin: string,
+	options: { artifact_id?: string; limit?: number } = {}
+): Promise<ImageRecord[]> {
+	const limit = Math.min(Math.max(options.limit ?? 50, 1), 200);
+
+	const { results } = options.artifact_id
+		? await db
+				.prepare(
+					'SELECT key, artifact_id, filename, content_type, size, created_at FROM images WHERE artifact_id = ? ORDER BY created_at DESC LIMIT ?'
+				)
+				.bind(options.artifact_id, limit)
+				.all<ImageRow>()
+		: await db
+				.prepare(
+					'SELECT key, artifact_id, filename, content_type, size, created_at FROM images ORDER BY created_at DESC LIMIT ?'
+				)
+				.bind(limit)
+				.all<ImageRow>();
+
+	return results.map((row) => toImageRecord(row, origin));
+}
+
+export async function deleteImage(
+	db: D1Database,
+	images: R2Bucket,
+	key: string
+): Promise<boolean> {
+	const existing = await db
+		.prepare('SELECT key FROM images WHERE key = ?')
+		.bind(key)
+		.first<{ key: string }>();
+
+	if (!existing) {
+		return false;
+	}
+
+	await images.delete(key);
+	await db.prepare('DELETE FROM images WHERE key = ?').bind(key).run();
+	return true;
+}

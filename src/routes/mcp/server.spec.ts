@@ -1,0 +1,270 @@
+import { describe, it, expect, beforeEach } from 'vitest';
+import { POST } from './+server';
+import { createTestEnv } from './test-env';
+
+let env: ReturnType<typeof createTestEnv>;
+
+beforeEach(() => {
+	env = createTestEnv();
+});
+
+async function callMcp(body: Record<string, unknown>) {
+	const url = new URL('http://localhost:5173/mcp');
+	const request = new Request(url, {
+		method: 'POST',
+		headers: {
+			'content-type': 'application/json',
+			accept: 'application/json, text/event-stream'
+		},
+		body: JSON.stringify({
+			jsonrpc: '2.0',
+			id: 1,
+			...body
+		})
+	});
+
+	const response = await POST({
+		request,
+		url,
+		platform: { env: { DB: env.db, IMAGES: env.images } }
+	} as unknown as Parameters<typeof POST>[0]);
+
+	const contentType = response.headers.get('content-type') ?? '';
+	const text = await response.text();
+
+	if (contentType.includes('text/event-stream')) {
+		const dataLine = text.split('\n').find((line) => line.startsWith('data: '));
+		return {
+			status: response.status,
+			body: dataLine ? JSON.parse(dataLine.slice('data: '.length)) : null
+		};
+	}
+
+	return {
+		status: response.status,
+		body: JSON.parse(text)
+	};
+}
+
+describe('/mcp markdown artifacts server', () => {
+	it('exposes artifact and image tools without sample tools', async () => {
+		const res = await callMcp({ method: 'tools/list' });
+		expect(res.status).toBe(200);
+		const toolNames = res.body.result.tools.map((t: { name: string }) => t.name);
+
+		expect(toolNames).toEqual(
+			expect.arrayContaining([
+				'list_artifacts',
+				'get_artifact',
+				'create_artifact',
+				'update_artifact',
+				'patch_artifact',
+				'delete_artifact',
+				'upload_image',
+				'list_images',
+				'delete_image'
+			])
+		);
+		expect(toolNames).not.toContain('add');
+		expect(toolNames).not.toContain('greet');
+	});
+
+	it('creates, lists, searches, updates, reads as resource, and deletes markdown artifacts', async () => {
+		const createdRes = await callMcp({
+			method: 'tools/call',
+			params: {
+				name: 'create_artifact',
+				arguments: {
+					id: 'hello-world',
+					title: 'Hello World',
+					content: '# Hello\n\nFirst markdown artifact.',
+					tags: ['notes', 'intro']
+				}
+			}
+		});
+		expect(createdRes.status).toBe(200);
+		const created = JSON.parse(createdRes.body.result.content[0].text);
+		expect(created.id).toBe('hello-world');
+		expect(created.tags).toEqual(['notes', 'intro']);
+
+		const listByTag = await callMcp({
+			method: 'tools/call',
+			params: { name: 'list_artifacts', arguments: { tag: 'intro' } }
+		});
+		const listed = JSON.parse(listByTag.body.result.content[0].text);
+		expect(listed.count).toBe(1);
+		expect(listed.artifacts[0].id).toBe('hello-world');
+
+		const updatedRes = await callMcp({
+			method: 'tools/call',
+			params: {
+				name: 'update_artifact',
+				arguments: {
+					id: 'hello-world',
+					content: '# Hello Updated\n\nEdited body.'
+				}
+			}
+		});
+		const updated = JSON.parse(updatedRes.body.result.content[0].text);
+		expect(updated.content).toContain('Hello Updated');
+
+		const resourceRes = await callMcp({
+			method: 'resources/read',
+			params: { uri: 'artifact://hello-world' }
+		});
+		expect(resourceRes.status).toBe(200);
+		expect(resourceRes.body.result.contents[0].mimeType).toBe('text/markdown');
+		expect(resourceRes.body.result.contents[0].text).toContain('Hello Updated');
+
+		const deleteRes = await callMcp({
+			method: 'tools/call',
+			params: { name: 'delete_artifact', arguments: { id: 'hello-world' } }
+		});
+		const deleted = JSON.parse(deleteRes.body.result.content[0].text);
+		expect(deleted.deleted).toBe(true);
+
+		const getMissing = await callMcp({
+			method: 'tools/call',
+			params: { name: 'get_artifact', arguments: { id: 'hello-world' } }
+		});
+		expect(getMissing.body.result.isError).toBe(true);
+	});
+
+	it('uploads images to R2, lists them, and deletes them with the artifact', async () => {
+		await callMcp({
+			method: 'tools/call',
+			params: {
+				name: 'create_artifact',
+				arguments: { id: 'with-img', title: 'With Image', content: '# Doc' }
+			}
+		});
+
+		// 1x1 transparent PNG
+		const pngBase64 =
+			'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=';
+
+		const uploadRes = await callMcp({
+			method: 'tools/call',
+			params: {
+				name: 'upload_image',
+				arguments: {
+					data_base64: pngBase64,
+					content_type: 'image/png',
+					filename: 'pixel.png',
+					artifact_id: 'with-img'
+				}
+			}
+		});
+		expect(uploadRes.status).toBe(200);
+		const uploaded = JSON.parse(uploadRes.body.result.content[0].text);
+		expect(uploaded.key).toMatch(/\.png$/);
+		expect(uploaded.path).toBe(`/images/${uploaded.key}`);
+		expect(uploaded.url).toBe(`http://localhost:5173/images/${uploaded.key}`);
+		expect(uploaded.markdown).toBe(`![pixel.png](/images/${uploaded.key})`);
+		expect(env.store.has(uploaded.key)).toBe(true);
+
+		const listImgRes = await callMcp({
+			method: 'tools/call',
+			params: { name: 'list_images', arguments: { artifact_id: 'with-img' } }
+		});
+		const listedImages = JSON.parse(listImgRes.body.result.content[0].text);
+		expect(listedImages.count).toBe(1);
+		expect(listedImages.images[0].key).toBe(uploaded.key);
+
+		const delArtRes = await callMcp({
+			method: 'tools/call',
+			params: {
+				name: 'delete_artifact',
+				arguments: { id: 'with-img', delete_images: true }
+			}
+		});
+		const delArt = JSON.parse(delArtRes.body.result.content[0].text);
+		expect(delArt.deleted).toBe(true);
+		expect(delArt.deletedImages).toEqual([uploaded.key]);
+		expect(env.store.has(uploaded.key)).toBe(false);
+	});
+
+	it('patches markdown artifacts atomically with search-and-replace edits', async () => {
+		const createdRes = await callMcp({
+			method: 'tools/call',
+			params: {
+				name: 'create_artifact',
+				arguments: {
+					id: 'doc',
+					title: 'Doc',
+					content: '# Title\n\nfoo bar foo\n\nRemove me.\n'
+				}
+			}
+		});
+		const created = JSON.parse(createdRes.body.result.content[0].text);
+
+		// Ambiguous match without replace_all fails atomically without modifying D1
+		const ambiguousRes = await callMcp({
+			method: 'tools/call',
+			params: {
+				name: 'patch_artifact',
+				arguments: {
+					id: 'doc',
+					edits: [
+						{ old_text: '# Title', new_text: '# Should Not Stick' },
+						{ old_text: 'foo', new_text: 'baz' }
+					]
+				}
+			}
+		});
+		expect(ambiguousRes.body.result.isError).toBe(true);
+		expect(ambiguousRes.body.result.content[0].text).toContain('matched 2 times');
+
+		const afterFailRes = await callMcp({
+			method: 'tools/call',
+			params: { name: 'get_artifact', arguments: { id: 'doc' } }
+		});
+		const afterFail = JSON.parse(afterFailRes.body.result.content[0].text);
+		expect(afterFail.content).toContain('# Title');
+		expect(afterFail.content).not.toContain('Should Not Stick');
+
+		// Stale expected_updated_at fails with conflict
+		const conflictRes = await callMcp({
+			method: 'tools/call',
+			params: {
+				name: 'patch_artifact',
+				arguments: {
+					id: 'doc',
+					expected_updated_at: '2000-01-01T00:00:00.000Z',
+					edits: [{ old_text: '# Title', new_text: '# New' }]
+				}
+			}
+		});
+		expect(conflictRes.body.result.isError).toBe(true);
+		expect(conflictRes.body.result.content[0].text).toContain('Conflict');
+
+		// Valid multi-edit patch (single replace + replace_all + deletion)
+		const patchRes = await callMcp({
+			method: 'tools/call',
+			params: {
+				name: 'patch_artifact',
+				arguments: {
+					id: 'doc',
+					expected_updated_at: created.updated_at,
+					edits: [
+						{ old_text: '# Title', new_text: '# Patched Title' },
+						{ old_text: 'foo', new_text: 'baz', replace_all: true },
+						{ old_text: '\nRemove me.\n', new_text: '' }
+					]
+				}
+			}
+		});
+		expect(patchRes.status).toBe(200);
+		expect(patchRes.body.result.isError).toBeUndefined();
+		const patchSummary = JSON.parse(patchRes.body.result.content[0].text);
+		expect(patchSummary.edits_applied).toBe(3);
+		expect(patchSummary.total_replacements).toBe(4);
+
+		const finalRes = await callMcp({
+			method: 'tools/call',
+			params: { name: 'get_artifact', arguments: { id: 'doc' } }
+		});
+		const finalDoc = JSON.parse(finalRes.body.result.content[0].text);
+		expect(finalDoc.content).toBe('# Patched Title\n\nbaz bar baz\n');
+	});
+});
