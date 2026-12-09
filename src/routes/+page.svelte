@@ -88,16 +88,7 @@
 </svelte:head>
 
 <header class="page-header">
-  <a href="/" class="brand">
-    <img
-      src="https://haishan.me/favicon-192.png"
-      alt=""
-      width="26"
-      height="26"
-      class="brand-icon"
-    />
-    <span>Artifacts</span>
-  </a>
+  <a href="/" class="brand">Artifacts</a>
 
   <nav class="header-nav" aria-label="Primary">
     <a href="/new" class="nav-item">
@@ -258,19 +249,11 @@
   }
 
   .brand {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.6rem;
     color: var(--text);
     font-size: 0.975rem;
     font-weight: 600;
     letter-spacing: -0.015em;
     text-decoration: none;
-  }
-
-  .brand-icon {
-    display: block;
-    border-radius: 0.35rem;
   }
 
   .header-nav {
