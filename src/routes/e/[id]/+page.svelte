@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { ArrowLeft, Check, Copy, Download, Share2 } from '@lucide/svelte';
+  import { ArrowLeft, Check, Copy, Download, Pencil, Share2 } from '@lucide/svelte';
+  import { Tooltip } from 'bits-ui';
   import MarkdownBody from '#lib/components/MarkdownBody.svelte';
   import TableOfContents from '#lib/components/TableOfContents.svelte';
   import type { PageProps } from './$types';
@@ -75,38 +76,84 @@
         <span>Artifacts</span>
       </a>
       <div class="header-actions">
-        <button
-          type="button"
-          class="action-link"
-          onclick={copyRawMarkdown}
-          disabled={copyingRaw}
-          title="Copy raw markdown"
-        >
-          {#if copiedRaw}
-            <Check size={14} strokeWidth={2.2} aria-hidden="true" />
-            <span>Copied</span>
-          {:else}
-            <Copy size={14} strokeWidth={2} aria-hidden="true" />
-            <span>Copy .md</span>
-          {/if}
-        </button>
-        <a href="{rawMdPath}?download=1" class="action-link" title="Download markdown file">
-          <Download size={14} strokeWidth={2} aria-hidden="true" />
-          <span>Download</span>
-        </a>
-        <button
-          type="button"
-          class="action-link"
-          aria-expanded={shareOpen}
-          onclick={() => (shareOpen = !shareOpen)}
-        >
-          <Share2 size={14} strokeWidth={2} aria-hidden="true" />
-          <span>
-            Share{#if data.shares.length > 0}
-              ({data.shares.length}){/if}
-          </span>
-        </button>
-        <a href="/e/{encodeURIComponent(data.artifact.id)}/edit" class="action-link">Edit</a>
+        <Tooltip.Root>
+          <Tooltip.Trigger
+            type="button"
+            class="icon-action {copiedRaw ? 'copied' : ''}"
+            onclick={copyRawMarkdown}
+            disabled={copyingRaw}
+            aria-label={copiedRaw ? 'Copied markdown' : 'Copy markdown'}
+          >
+            {#if copiedRaw}
+              <Check size={16} strokeWidth={2.1} aria-hidden="true" />
+            {:else}
+              <Copy size={16} strokeWidth={1.85} aria-hidden="true" />
+            {/if}
+          </Tooltip.Trigger>
+          <Tooltip.Portal>
+            <Tooltip.Content sideOffset={6} class="art-tooltip">
+              {copiedRaw ? 'Copied!' : 'Copy .md'}
+            </Tooltip.Content>
+          </Tooltip.Portal>
+        </Tooltip.Root>
+
+        <Tooltip.Root>
+          <Tooltip.Trigger>
+            {#snippet child({ props })}
+              <a
+                {...props}
+                href="{rawMdPath}?download=1"
+                class="icon-action"
+                aria-label="Download markdown"
+              >
+                <Download size={16} strokeWidth={1.85} aria-hidden="true" />
+              </a>
+            {/snippet}
+          </Tooltip.Trigger>
+          <Tooltip.Portal>
+            <Tooltip.Content sideOffset={6} class="art-tooltip">Download .md</Tooltip.Content>
+          </Tooltip.Portal>
+        </Tooltip.Root>
+
+        <Tooltip.Root>
+          <Tooltip.Trigger
+            type="button"
+            class="icon-action {shareOpen ? 'active' : ''}"
+            aria-expanded={shareOpen}
+            aria-label={data.shares.length > 0
+              ? `Share snapshot (${data.shares.length} active)`
+              : 'Share snapshot'}
+            onclick={() => (shareOpen = !shareOpen)}
+          >
+            <Share2 size={16} strokeWidth={1.85} aria-hidden="true" />
+            {#if data.shares.length > 0}
+              <span class="share-dot" aria-hidden="true"></span>
+            {/if}
+          </Tooltip.Trigger>
+          <Tooltip.Portal>
+            <Tooltip.Content sideOffset={6} class="art-tooltip">
+              {data.shares.length > 0 ? `Share (${data.shares.length} active)` : 'Share'}
+            </Tooltip.Content>
+          </Tooltip.Portal>
+        </Tooltip.Root>
+
+        <Tooltip.Root>
+          <Tooltip.Trigger>
+            {#snippet child({ props })}
+              <a
+                {...props}
+                href="/e/{encodeURIComponent(data.artifact.id)}/edit"
+                class="icon-action"
+                aria-label="Edit artifact"
+              >
+                <Pencil size={16} strokeWidth={1.85} aria-hidden="true" />
+              </a>
+            {/snippet}
+          </Tooltip.Trigger>
+          <Tooltip.Portal>
+            <Tooltip.Content sideOffset={6} class="art-tooltip">Edit</Tooltip.Content>
+          </Tooltip.Portal>
+        </Tooltip.Root>
       </div>
     </div>
 
@@ -296,11 +343,10 @@
   .header-actions {
     display: inline-flex;
     align-items: center;
-    gap: 1rem;
+    gap: 0.25rem;
   }
 
-  .back-link,
-  .action-link {
+  .back-link {
     display: inline-flex;
     align-items: center;
     gap: 0.35rem;
@@ -316,10 +362,70 @@
   }
 
   .back-link:hover,
-  .back-link:focus-visible,
-  .action-link:hover,
-  .action-link:focus-visible {
+  .back-link:focus-visible {
     color: var(--text);
+  }
+
+  :global(.icon-action) {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 2rem;
+    height: 2rem;
+    padding: 0;
+    border: 1px solid transparent;
+    border-radius: 9999px;
+    background: transparent;
+    color: var(--text-muted);
+    text-decoration: none;
+    cursor: pointer;
+    transition:
+      color 120ms ease,
+      border-color 120ms ease,
+      background-color 120ms ease;
+  }
+
+  :global(.icon-action:hover),
+  :global(.icon-action:focus-visible),
+  :global(.icon-action.active) {
+    color: var(--text);
+    border-color: var(--border);
+    background: var(--surface-subtle);
+    outline: none;
+  }
+
+  :global(.icon-action.copied) {
+    color: var(--copy-success);
+  }
+
+  :global(.icon-action:disabled) {
+    opacity: 0.5;
+    cursor: wait;
+  }
+
+  .share-dot {
+    position: absolute;
+    top: 0.35rem;
+    right: 0.35rem;
+    width: 0.38rem;
+    height: 0.38rem;
+    border-radius: 9999px;
+    background: var(--link);
+  }
+
+  :global(.art-tooltip) {
+    z-index: 60;
+    padding: 0.28rem 0.55rem;
+    border: 1px solid var(--border);
+    border-radius: 0.4rem;
+    background: var(--bg);
+    color: var(--text);
+    font-size: 0.75rem;
+    font-weight: 500;
+    line-height: 1.2;
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.14);
+    pointer-events: none;
   }
 
   .share-panel {
