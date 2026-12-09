@@ -26,6 +26,23 @@ export interface ValidatedToken {
   resource: string | null;
 }
 
+export interface ActiveOAuthToken {
+  token_hash: string;
+  client_id: string;
+  client_name: string;
+  scope: string;
+  created_at: string;
+  expires_at: string;
+  refresh_expires_at: string | null;
+}
+
+export interface ActiveSession {
+  token_hash: string;
+  created_at: string;
+  expires_at: string;
+  is_current: boolean;
+}
+
 function bytesToBase64Url(bytes: Uint8Array): string {
   let binary = '';
   for (let i = 0; i < bytes.length; i++) {
@@ -514,6 +531,72 @@ export async function revokeToken(db: D1Database, token: string): Promise<void> 
     )
     .bind(new Date().toISOString(), hash, hash)
     .run();
+}
+
+export async function listActiveOAuthTokens(db: D1Database): Promise<ActiveOAuthToken[]> {
+  const now = new Date().toISOString();
+  const { results } = await db
+    .prepare(
+      `SELECT
+        t.token_hash,
+        t.client_id,
+        COALESCE(c.client_name, t.client_id) AS client_name,
+        t.scope,
+        t.created_at,
+        t.expires_at,
+        t.refresh_expires_at
+      FROM oauth_tokens t
+      LEFT JOIN oauth_clients c ON c.client_id = t.client_id
+      WHERE t.revoked_at IS NULL
+        AND (t.expires_at > ? OR (t.refresh_expires_at IS NOT NULL AND t.refresh_expires_at > ?))
+      ORDER BY t.created_at DESC`
+    )
+    .bind(now, now)
+    .all<ActiveOAuthToken>();
+
+  return results;
+}
+
+export async function revokeTokenByHash(db: D1Database, tokenHash: string): Promise<void> {
+  if (!tokenHash) return;
+  await db
+    .prepare('UPDATE oauth_tokens SET revoked_at = ? WHERE token_hash = ? AND revoked_at IS NULL')
+    .bind(new Date().toISOString(), tokenHash)
+    .run();
+}
+
+export async function listActiveSessions(
+  db: D1Database,
+  currentSessionToken?: string
+): Promise<ActiveSession[]> {
+  const now = new Date().toISOString();
+  const currentHash = currentSessionToken ? await sha256Hex(currentSessionToken) : null;
+
+  const { results } = await db
+    .prepare(
+      'SELECT token_hash, created_at, expires_at FROM sessions WHERE expires_at > ? ORDER BY created_at DESC'
+    )
+    .bind(now)
+    .all<{ token_hash: string; created_at: string; expires_at: string }>();
+
+  return results.map((row) => ({
+    ...row,
+    is_current: currentHash !== null && row.token_hash === currentHash
+  }));
+}
+
+export async function deleteSessionByHash(db: D1Database, tokenHash: string): Promise<void> {
+  if (!tokenHash) return;
+  await db.prepare('DELETE FROM sessions WHERE token_hash = ?').bind(tokenHash).run();
+}
+
+export async function deleteOtherSessions(
+  db: D1Database,
+  currentSessionToken?: string
+): Promise<void> {
+  if (!currentSessionToken) return;
+  const currentHash = await sha256Hex(currentSessionToken);
+  await db.prepare('DELETE FROM sessions WHERE token_hash != ?').bind(currentHash).run();
 }
 
 export function extractBearerToken(request: Request): string | undefined {

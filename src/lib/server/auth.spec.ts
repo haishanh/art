@@ -13,11 +13,16 @@ import {
   buildProtectedResourceMetadata,
   createAuthorizationCode,
   createSession,
+  deleteOtherSessions,
   deleteSession,
+  deleteSessionByHash,
   exchangeAuthorizationCode,
   exchangeRefreshToken,
+  listActiveOAuthTokens,
+  listActiveSessions,
   registerOAuthClient,
   revokeToken,
+  revokeTokenByHash,
   sanitizeNextPath,
   sha256Base64Url,
   validateAccessToken,
@@ -265,5 +270,54 @@ describe('auth & OAuth 2.1', () => {
     // Clearing on success resets lockout
     await clearLoginFailures(env.db, ip);
     expect((await checkLoginRateLimit(env.db, ip, t0 + 67_000)).allowed).toBe(true);
+  });
+
+  it('lists and revokes active OAuth tokens and browser sessions', async () => {
+    const s1 = await createSession(env.db);
+    const s2 = await createSession(env.db);
+
+    const sessions = await listActiveSessions(env.db, s1.token);
+    expect(sessions).toHaveLength(2);
+    expect(sessions.find((s) => s.is_current)).toBeDefined();
+
+    await deleteOtherSessions(env.db, s1.token);
+    const afterOther = await listActiveSessions(env.db, s1.token);
+    expect(afterOther).toHaveLength(1);
+    expect(afterOther[0].is_current).toBe(true);
+    expect(await validateSession(env.db, s2.token)).toBe(false);
+
+    await deleteSessionByHash(env.db, afterOther[0].token_hash);
+    expect(await listActiveSessions(env.db, s1.token)).toHaveLength(0);
+
+    const client = await registerOAuthClient(env.db, {
+      client_name: 'Antigravity',
+      redirect_uris: ['http://127.0.0.1:4321/cb']
+    });
+    const verifier = 'verifier-abcdef0123456789-abcdef0123456789';
+    const code = await createAuthorizationCode(env.db, {
+      client_id: client.client_id,
+      redirect_uri: 'http://127.0.0.1:4321/cb',
+      code_challenge: await sha256Base64Url(verifier),
+      code_challenge_method: 'S256',
+      resource: 'https://art.hs.workers.dev/mcp',
+      scope: 'artifacts:read artifacts:write'
+    });
+    const { access_token } = await exchangeAuthorizationCode(env.db, {
+      code,
+      client_id: client.client_id,
+      redirect_uri: 'http://127.0.0.1:4321/cb',
+      code_verifier: verifier,
+      resource: 'https://art.hs.workers.dev/mcp'
+    });
+
+    const activeTokens = await listActiveOAuthTokens(env.db);
+    expect(activeTokens).toHaveLength(1);
+    expect(activeTokens[0].client_name).toBe('Antigravity');
+
+    await revokeTokenByHash(env.db, activeTokens[0].token_hash);
+    expect(await listActiveOAuthTokens(env.db)).toHaveLength(0);
+    expect(
+      await validateAccessToken(env.db, access_token, 'https://art.hs.workers.dev/mcp')
+    ).toBeNull();
   });
 });
