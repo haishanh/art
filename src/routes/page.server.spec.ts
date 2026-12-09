@@ -28,12 +28,23 @@ describe('/ home page server load', () => {
       tags: ['notes']
     });
 
-    const result = await load({} as unknown as Parameters<typeof load>[0]);
+    const result = await load({
+      url: new URL('http://localhost/')
+    } as unknown as Parameters<typeof load>[0]);
     if (!result) throw new Error('Expected load result');
 
+    expect(result.query).toBe('');
     expect(result.artifacts).toHaveLength(2);
     expect(result.artifacts.map((a: { id: string }) => a.id)).toEqual(
       expect.arrayContaining(['first-doc', 'second-doc'])
     );
+
+    const filtered = await load({
+      url: new URL('http://localhost/?q=Second')
+    } as unknown as Parameters<typeof load>[0]);
+    if (!filtered) throw new Error('Expected filtered load result');
+
+    expect(filtered.query).toBe('Second');
+    expect(filtered.artifacts.map((a: { id: string }) => a.id)).toEqual(['second-doc']);
   });
 });

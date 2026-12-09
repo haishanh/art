@@ -18,8 +18,10 @@ export function createTestEnv(): {
   sqlite.exec('PRAGMA foreign_keys = ON;');
   const migration1 = readFileSync(resolve(process.cwd(), 'migrations/0001_init.sql'), 'utf8');
   const migration2 = readFileSync(resolve(process.cwd(), 'migrations/0002_auth.sql'), 'utf8');
+  const migration3 = readFileSync(resolve(process.cwd(), 'migrations/0003_fts.sql'), 'utf8');
   sqlite.exec(migration1);
   sqlite.exec(migration2);
+  sqlite.exec(migration3);
 
   const db = {
     prepare(query: string) {
