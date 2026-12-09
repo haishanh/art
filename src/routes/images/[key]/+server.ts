@@ -1,7 +1,8 @@
+import { getEnv } from '#lib/server/cf-env.ts';
 import type { RequestHandler } from './$types';
 
-export const GET: RequestHandler = async ({ params, platform, request }) => {
-	const images = platform?.env?.IMAGES;
+export const GET: RequestHandler = async ({ params, request }) => {
+	const images = getEnv().IMAGES;
 	if (!images) {
 		return new Response('Missing IMAGES R2 binding', { status: 500 });
 	}

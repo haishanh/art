@@ -1,11 +1,20 @@
-import { describe, it, expect, beforeEach } from 'vitest';
-import { POST } from './+server';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { createTestEnv } from './test-env';
+
+const mockEnv: { DB?: D1Database; IMAGES?: R2Bucket } = {};
+
+vi.mock('#lib/server/cf-env.ts', () => ({
+	getEnv: () => mockEnv
+}));
+
+import { POST } from './+server';
 
 let env: ReturnType<typeof createTestEnv>;
 
 beforeEach(() => {
 	env = createTestEnv();
+	mockEnv.DB = env.db;
+	mockEnv.IMAGES = env.images;
 });
 
 async function callMcp(body: Record<string, unknown>) {
@@ -25,8 +34,7 @@ async function callMcp(body: Record<string, unknown>) {
 
 	const response = await POST({
 		request,
-		url,
-		platform: { env: { DB: env.db, IMAGES: env.images } }
+		url
 	} as unknown as Parameters<typeof POST>[0]);
 
 	const contentType = response.headers.get('content-type') ?? '';

@@ -1,10 +1,10 @@
+import { getEnv } from '#lib/server/cf-env.ts';
 import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js';
 import { createMcpServer } from '#lib/server/mcp.ts';
 import type { RequestHandler } from './$types';
 
-const handleMcpRequest: RequestHandler = async ({ request, platform, url }) => {
-	const db = platform?.env?.DB;
-	const images = platform?.env?.IMAGES;
+const handleMcpRequest: RequestHandler = async ({ request, url }) => {
+	const { DB: db, IMAGES: images } = getEnv();
 
 	if (!db || !images) {
 		return new Response(

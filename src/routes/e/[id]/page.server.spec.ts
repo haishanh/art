@@ -1,0 +1,63 @@
+import { describe, it, expect, vi } from 'vitest';
+import { createArtifact } from '#lib/server/artifacts.ts';
+import { createTestEnv } from '../../mcp/test-env';
+
+const mockEnv: { DB?: D1Database } = {};
+
+vi.mock('#lib/server/cf-env.ts', () => ({
+	getEnv: () => mockEnv
+}));
+
+import { load } from './+page.server';
+
+describe('/e/[id] page server load', () => {
+	it('loads an artifact from D1 and renders sanitized GFM markdown to HTML', async () => {
+		const env = createTestEnv();
+		mockEnv.DB = env.db;
+
+		await createArtifact(env.db, {
+			id: 'hello-doc',
+			title: 'Hello Doc',
+			tags: ['guide'],
+			content: [
+				'## Overview',
+				'',
+				'See ![diagram](/images/test.png) and [bad](javascript:alert(1)).',
+				'',
+				'<script>alert("xss")</script>',
+				'',
+				'| Col A | Col B |',
+				'| --- | --- |',
+				'| 1 | 2 |'
+			].join('\n')
+		});
+
+		const result = await load({
+			params: { id: 'hello-doc' }
+		} as unknown as Parameters<typeof load>[0]);
+
+		if (!result) {
+			throw new Error('Expected load to return page data');
+		}
+
+		expect(result.artifact.id).toBe('hello-doc');
+		expect(result.artifact.title).toBe('Hello Doc');
+		expect(result.artifact.tags).toEqual(['guide']);
+		expect(result.html).toContain('<h2>Overview</h2>');
+		expect(result.html).toContain('<img src="/images/test.png" alt="diagram">');
+		expect(result.html).toContain('<table>');
+		expect(result.html).not.toContain('<script>');
+		expect(result.html).not.toContain('javascript:');
+	});
+
+	it('throws 404 when artifact is not found', async () => {
+		const env = createTestEnv();
+		mockEnv.DB = env.db;
+
+		await expect(
+			load({
+				params: { id: 'does-not-exist' }
+			} as unknown as Parameters<typeof load>[0])
+		).rejects.toMatchObject({ status: 404 });
+	});
+});
