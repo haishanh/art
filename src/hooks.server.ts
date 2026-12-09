@@ -124,10 +124,19 @@ export const handle: Handle = async ({ event, resolve }) => {
     });
   }
 
-  return resolve(event, {
+  const response = await resolve(event, {
     transformPageChunk: ({ html }) =>
       theme === 'system'
         ? html
         : html.replace('<html lang="en">', `<html lang="en" data-theme="${theme}">`)
   });
+
+  response.headers.set('x-content-type-options', 'nosniff');
+  response.headers.set('x-frame-options', 'DENY');
+  response.headers.set(
+    'referrer-policy',
+    pathname.startsWith('/s/') ? 'no-referrer' : 'same-origin'
+  );
+
+  return response;
 };
