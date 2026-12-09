@@ -1,8 +1,10 @@
 <script lang="ts">
   import { ArrowLeft } from '@lucide/svelte';
+  import MarkdownEditor from '#lib/components/MarkdownEditor.svelte';
   import type { PageProps } from './$types';
 
   let { form }: PageProps = $props();
+  let content = $derived(form?.content ?? '');
 </script>
 
 <svelte:head>
@@ -61,12 +63,13 @@
 
     <div class="field">
       <label for="content">Markdown</label>
-      <textarea
+      <MarkdownEditor
         id="content"
         name="content"
-        rows="18"
-        placeholder="# Heading&#10;&#10;Write markdown here…">{form?.content ?? ''}</textarea
-      >
+        rows={18}
+        placeholder="# Heading&#10;&#10;Write markdown here…"
+        bind:value={content}
+      />
     </div>
 
     <div class="actions">
@@ -145,8 +148,7 @@
     color: var(--text-muted);
   }
 
-  .field input,
-  .field textarea {
+  .field input {
     width: 100%;
     box-sizing: border-box;
     padding: 0.6rem 0.75rem;
@@ -161,16 +163,7 @@
       background-color 120ms ease;
   }
 
-  .field textarea {
-    font-family:
-      'JetBrains Mono Variable', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-    font-size: 0.875rem;
-    line-height: 1.6;
-    resize: vertical;
-  }
-
-  .field input:focus,
-  .field textarea:focus {
+  .field input:focus {
     outline: none;
     border-color: var(--border-quote);
     background: var(--bg);

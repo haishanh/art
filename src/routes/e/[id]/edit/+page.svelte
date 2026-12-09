@@ -1,5 +1,6 @@
 <script lang="ts">
   import { ArrowLeft } from '@lucide/svelte';
+  import MarkdownEditor from '#lib/components/MarkdownEditor.svelte';
   import type { PageProps } from './$types';
 
   let { data, form }: PageProps = $props();
@@ -7,6 +8,11 @@
 
   let viewHref = $derived(`/e/${encodeURIComponent(data.artifact.id)}`);
   let initialTags = $derived(data.artifact.tags.join(', '));
+  let content = $derived(
+    form && 'content' in form && typeof form.content === 'string'
+      ? form.content
+      : data.artifact.content
+  );
 </script>
 
 <svelte:head>
@@ -52,9 +58,13 @@
 
     <div class="field">
       <label for="content">Markdown</label>
-      <textarea id="content" name="content" rows="20"
-        >{form && 'content' in form ? form.content : data.artifact.content}</textarea
-      >
+      <MarkdownEditor
+        id="content"
+        name="content"
+        rows={20}
+        artifactId={data.artifact.id}
+        bind:value={content}
+      />
     </div>
 
     <div class="actions">
@@ -158,8 +168,7 @@
     color: var(--text-muted);
   }
 
-  .field input,
-  .field textarea {
+  .field input {
     width: 100%;
     box-sizing: border-box;
     padding: 0.6rem 0.75rem;
@@ -174,16 +183,7 @@
       background-color 120ms ease;
   }
 
-  .field textarea {
-    font-family:
-      'JetBrains Mono Variable', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-    font-size: 0.875rem;
-    line-height: 1.6;
-    resize: vertical;
-  }
-
-  .field input:focus,
-  .field textarea:focus {
+  .field input:focus {
     outline: none;
     border-color: var(--border-quote);
     background: var(--bg);
