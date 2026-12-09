@@ -57,10 +57,13 @@
 
 <article class={['artifact-layout', data.toc.length > 0 && 'has-toc']}>
   <header class="artifact-header">
-    <a href="/" class="back-link">
-      <ArrowLeft size={14} strokeWidth={2} aria-hidden="true" />
-      <span>Artifacts</span>
-    </a>
+    <div class="header-nav">
+      <a href="/" class="back-link">
+        <ArrowLeft size={14} strokeWidth={2} aria-hidden="true" />
+        <span>Artifacts</span>
+      </a>
+      <a href="/e/{encodeURIComponent(data.artifact.id)}/edit" class="edit-link">Edit</a>
+    </div>
     <h1>{data.artifact.title}</h1>
     <div class="artifact-meta">
       <time datetime={data.artifact.updated_at}>Updated {updatedLabel} UTC</time>
@@ -170,11 +173,19 @@
     }
   }
 
-  .back-link {
+  .header-nav {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    margin-bottom: 0.85rem;
+  }
+
+  .back-link,
+  .edit-link {
     display: inline-flex;
     align-items: center;
     gap: 0.35rem;
-    margin-bottom: 0.85rem;
     font-size: 0.85rem;
     color: var(--text-muted);
     text-decoration: none;
@@ -182,7 +193,9 @@
   }
 
   .back-link:hover,
-  .back-link:focus-visible {
+  .back-link:focus-visible,
+  .edit-link:hover,
+  .edit-link:focus-visible {
     color: var(--text);
   }
 
