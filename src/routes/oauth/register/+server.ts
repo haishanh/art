@@ -1,12 +1,6 @@
-import { registerOAuthClient } from '#lib/server/auth.ts';
+import { OAUTH_POST_CORS_HEADERS, registerOAuthClient } from '#lib/server/auth.ts';
 import { getEnv } from '#lib/server/cf-env.ts';
 import type { RequestHandler } from './$types';
-
-const corsHeaders = {
-  'access-control-allow-origin': '*',
-  'access-control-allow-methods': 'POST, OPTIONS',
-  'access-control-allow-headers': 'content-type'
-};
 
 export const POST: RequestHandler = async ({ request }) => {
   const db = getEnv().DB;
@@ -15,7 +9,7 @@ export const POST: RequestHandler = async ({ request }) => {
       JSON.stringify({ error: 'server_error', error_description: 'Missing DB' }),
       {
         status: 500,
-        headers: { 'content-type': 'application/json', ...corsHeaders }
+        headers: { 'content-type': 'application/json', ...OAUTH_POST_CORS_HEADERS }
       }
     );
   }
@@ -28,7 +22,7 @@ export const POST: RequestHandler = async ({ request }) => {
       JSON.stringify({ error: 'invalid_client_metadata', error_description: 'Invalid JSON body.' }),
       {
         status: 400,
-        headers: { 'content-type': 'application/json', ...corsHeaders }
+        headers: { 'content-type': 'application/json', ...OAUTH_POST_CORS_HEADERS }
       }
     );
   }
@@ -46,7 +40,7 @@ export const POST: RequestHandler = async ({ request }) => {
       }),
       {
         status: 201,
-        headers: { 'content-type': 'application/json', ...corsHeaders }
+        headers: { 'content-type': 'application/json', ...OAUTH_POST_CORS_HEADERS }
       }
     );
   } catch (err) {
@@ -57,11 +51,11 @@ export const POST: RequestHandler = async ({ request }) => {
       }),
       {
         status: 400,
-        headers: { 'content-type': 'application/json', ...corsHeaders }
+        headers: { 'content-type': 'application/json', ...OAUTH_POST_CORS_HEADERS }
       }
     );
   }
 };
 
 export const OPTIONS: RequestHandler = () =>
-  new Response(null, { status: 204, headers: corsHeaders });
+  new Response(null, { status: 204, headers: OAUTH_POST_CORS_HEADERS });

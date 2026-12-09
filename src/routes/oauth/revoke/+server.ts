@@ -1,17 +1,11 @@
-import { revokeToken } from '#lib/server/auth.ts';
+import { OAUTH_POST_CORS_HEADERS, revokeToken } from '#lib/server/auth.ts';
 import { getEnv } from '#lib/server/cf-env.ts';
 import type { RequestHandler } from './$types';
-
-const corsHeaders = {
-  'access-control-allow-origin': '*',
-  'access-control-allow-methods': 'POST, OPTIONS',
-  'access-control-allow-headers': 'content-type'
-};
 
 export const POST: RequestHandler = async ({ request }) => {
   const db = getEnv().DB;
   if (!db) {
-    return new Response(null, { status: 500, headers: corsHeaders });
+    return new Response(null, { status: 500, headers: OAUTH_POST_CORS_HEADERS });
   }
 
   let token = '';
@@ -25,15 +19,15 @@ export const POST: RequestHandler = async ({ request }) => {
       token = params.get('token') ?? '';
     }
   } catch {
-    return new Response(null, { status: 400, headers: corsHeaders });
+    return new Response(null, { status: 400, headers: OAUTH_POST_CORS_HEADERS });
   }
 
   if (token) {
     await revokeToken(db, token);
   }
 
-  return new Response(null, { status: 200, headers: corsHeaders });
+  return new Response(null, { status: 200, headers: OAUTH_POST_CORS_HEADERS });
 };
 
 export const OPTIONS: RequestHandler = () =>
-  new Response(null, { status: 204, headers: corsHeaders });
+  new Response(null, { status: 204, headers: OAUTH_POST_CORS_HEADERS });

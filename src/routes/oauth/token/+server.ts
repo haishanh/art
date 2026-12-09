@@ -1,4 +1,8 @@
-import { exchangeAuthorizationCode, exchangeRefreshToken } from '#lib/server/auth.ts';
+import {
+  OAUTH_POST_CORS_HEADERS,
+  exchangeAuthorizationCode,
+  exchangeRefreshToken
+} from '#lib/server/auth.ts';
 import { getEnv } from '#lib/server/cf-env.ts';
 import type { RequestHandler } from './$types';
 
@@ -6,9 +10,7 @@ const headers = {
   'content-type': 'application/json',
   'cache-control': 'no-store',
   pragma: 'no-cache',
-  'access-control-allow-origin': '*',
-  'access-control-allow-methods': 'POST, OPTIONS',
-  'access-control-allow-headers': 'content-type, authorization'
+  ...OAUTH_POST_CORS_HEADERS
 };
 
 async function parseTokenParams(request: Request): Promise<Record<string, string>> {

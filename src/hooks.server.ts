@@ -2,6 +2,7 @@ import type { Handle } from '@sveltejs/kit/hooks';
 import {
   SESSION_COOKIE_NAME,
   buildWwwAuthenticateHeader,
+  corsHeaders,
   extractBearerToken,
   validateAccessToken,
   validateSession
@@ -71,11 +72,10 @@ export const handle: Handle = async ({ event, resolve }) => {
     if (request.method === 'OPTIONS') {
       return new Response(null, {
         status: 204,
-        headers: {
-          'access-control-allow-origin': '*',
-          'access-control-allow-methods': 'GET, POST, DELETE, OPTIONS',
-          'access-control-allow-headers': 'content-type, accept, authorization, mcp-session-id'
-        }
+        headers: corsHeaders(
+          'GET, POST, DELETE, OPTIONS',
+          'content-type, accept, authorization, mcp-session-id'
+        )
       });
     }
 

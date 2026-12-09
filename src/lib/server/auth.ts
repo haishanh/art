@@ -1,6 +1,27 @@
 export const SESSION_COOKIE_NAME = 'session';
 export const SUPPORTED_SCOPES = ['artifacts:read', 'artifacts:write'] as const;
 
+export function corsHeaders(
+  methods: string,
+  allowHeaders = 'content-type, authorization',
+  extra: Record<string, string> = {}
+): Record<string, string> {
+  return {
+    'access-control-allow-origin': '*',
+    'access-control-allow-methods': methods,
+    'access-control-allow-headers': allowHeaders,
+    ...extra
+  };
+}
+
+export const OAUTH_METADATA_CORS_HEADERS = corsHeaders(
+  'GET, OPTIONS',
+  'content-type, authorization',
+  { 'cache-control': 'public, max-age=300' }
+);
+
+export const OAUTH_POST_CORS_HEADERS = corsHeaders('POST, OPTIONS');
+
 const SESSION_TTL_SECONDS = 60 * 60 * 24 * 30; // 30 days
 const AUTH_CODE_TTL_SECONDS = 60 * 5; // 5 minutes
 const ACCESS_TOKEN_TTL_SECONDS = 60 * 60 * 24; // 24 hours
