@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Search, X } from '@lucide/svelte';
   import type { PageProps } from './$types';
 
   let { data }: PageProps = $props();
@@ -12,7 +13,7 @@
 </script>
 
 <svelte:head>
-  <title>Artifacts</title>
+  <title>{data.query ? `Search: ${data.query} · Artifacts` : 'Artifacts'}</title>
 </svelte:head>
 
 <main class="home">
@@ -20,8 +21,13 @@
     <div>
       <h1>Artifacts</h1>
       <p class="count">
-        {data.artifacts.length}
-        {data.artifacts.length === 1 ? 'document' : 'documents'}
+        {#if data.query}
+          {data.artifacts.length}
+          {data.artifacts.length === 1 ? 'result' : 'results'} for “{data.query}”
+        {:else}
+          {data.artifacts.length}
+          {data.artifacts.length === 1 ? 'document' : 'documents'}
+        {/if}
       </p>
     </div>
     <form method="POST" action="/logout">
@@ -29,8 +35,31 @@
     </form>
   </header>
 
+  <form method="GET" action="/" class="search-form" role="search">
+    <span class="search-icon" aria-hidden="true">
+      <Search size={16} strokeWidth={2} />
+    </span>
+    <input
+      type="search"
+      name="q"
+      value={data.query}
+      placeholder="Search artifacts…"
+      aria-label="Search artifacts"
+      class="search-input"
+    />
+    {#if data.query}
+      <a href="/" class="clear-btn" aria-label="Clear search" title="Clear search">
+        <X size={15} strokeWidth={2} aria-hidden="true" />
+      </a>
+    {/if}
+  </form>
+
   {#if data.artifacts.length === 0}
-    <p class="empty">No artifacts yet. Create one via the MCP server at <code>/mcp</code>.</p>
+    {#if data.query}
+      <p class="empty">No artifacts matched “{data.query}”.</p>
+    {:else}
+      <p class="empty">No artifacts yet. Create one via the MCP server at <code>/mcp</code>.</p>
+    {/if}
   {:else}
     <ul class="artifact-list">
       {#each data.artifacts as artifact (artifact.id)}
@@ -66,7 +95,7 @@
     align-items: flex-end;
     justify-content: space-between;
     gap: 1rem;
-    margin-bottom: 2rem;
+    margin-bottom: 1.5rem;
     padding-bottom: 1.25rem;
     border-bottom: 1px solid var(--border);
   }
@@ -103,6 +132,68 @@
   .logout-btn:focus-visible {
     color: var(--text);
     border-color: var(--border-quote);
+    background: var(--surface);
+  }
+
+  .search-form {
+    position: relative;
+    display: flex;
+    align-items: center;
+    margin-bottom: 1.5rem;
+  }
+
+  .search-icon {
+    position: absolute;
+    left: 0.85rem;
+    display: inline-flex;
+    color: var(--text-muted);
+    pointer-events: none;
+  }
+
+  .search-input {
+    width: 100%;
+    box-sizing: border-box;
+    padding: 0.6rem 2.4rem 0.6rem 2.45rem;
+    border: 1px solid var(--border);
+    border-radius: 0.625rem;
+    background: var(--surface-subtle);
+    color: var(--text);
+    font: inherit;
+    font-size: 0.925rem;
+    transition:
+      border-color 120ms ease,
+      background-color 120ms ease;
+  }
+
+  .search-input::placeholder {
+    color: var(--text-muted);
+  }
+
+  .search-input:focus {
+    outline: none;
+    border-color: var(--border-quote);
+    background: var(--bg);
+  }
+
+  .clear-btn {
+    position: absolute;
+    right: 0.55rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.75rem;
+    height: 1.75rem;
+    border-radius: 9999px;
+    color: var(--text-muted);
+    text-decoration: none;
+    transition:
+      color 120ms ease,
+      background-color 120ms ease;
+  }
+
+  .clear-btn:hover,
+  .clear-btn:focus-visible {
+    color: var(--text);
     background: var(--surface);
   }
 
