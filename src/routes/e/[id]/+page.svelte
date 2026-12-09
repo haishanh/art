@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { ArrowLeft, Check, Copy, Share2 } from '@lucide/svelte';
+  import { ArrowLeft, Check, Copy, Download, Share2 } from '@lucide/svelte';
   import MarkdownBody from '#lib/components/MarkdownBody.svelte';
   import TableOfContents from '#lib/components/TableOfContents.svelte';
   import type { PageProps } from './$types';
@@ -10,6 +10,10 @@
     Boolean(form && ('createdShare' in form || 'revokedToken' in form || 'shareError' in form))
   );
   let copiedToken = $state<string | null>(null);
+  let copiedRaw = $state(false);
+  let copyingRaw = $state(false);
+
+  let rawMdPath = $derived(`/e/${encodeURIComponent(data.artifact.id)}.md`);
 
   let updatedLabel = $derived(
     new Date(data.artifact.updated_at).toLocaleString('en-US', {
@@ -25,6 +29,25 @@
       timeStyle: 'short',
       timeZone: 'UTC'
     });
+  }
+
+  async function copyRawMarkdown() {
+    if (copyingRaw) return;
+    copyingRaw = true;
+    try {
+      const res = await fetch(rawMdPath);
+      if (!res.ok) return;
+      const text = await res.text();
+      await navigator.clipboard.writeText(text);
+      copiedRaw = true;
+      setTimeout(() => {
+        copiedRaw = false;
+      }, 2000);
+    } catch {
+      // Clipboard or network unavailable
+    } finally {
+      copyingRaw = false;
+    }
   }
 
   async function copyShareUrl(token: string, url: string) {
@@ -52,6 +75,25 @@
         <span>Artifacts</span>
       </a>
       <div class="header-actions">
+        <button
+          type="button"
+          class="action-link"
+          onclick={copyRawMarkdown}
+          disabled={copyingRaw}
+          title="Copy raw markdown"
+        >
+          {#if copiedRaw}
+            <Check size={14} strokeWidth={2.2} aria-hidden="true" />
+            <span>Copied</span>
+          {:else}
+            <Copy size={14} strokeWidth={2} aria-hidden="true" />
+            <span>Copy .md</span>
+          {/if}
+        </button>
+        <a href="{rawMdPath}?download=1" class="action-link" title="Download markdown file">
+          <Download size={14} strokeWidth={2} aria-hidden="true" />
+          <span>Download</span>
+        </a>
         <button
           type="button"
           class="action-link"
