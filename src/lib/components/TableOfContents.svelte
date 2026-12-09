@@ -67,7 +67,6 @@
 
 {#if items.length > 0}
   <nav class="toc" aria-label="Table of contents" {@attach trackActiveHeadings(items)}>
-    <p class="toc-title">On this page</p>
     <ul class="toc-list">
       {#each items as item (item.id)}
         <li class="toc-item" style:--level={item.depth - minDepth}>
@@ -88,15 +87,6 @@
   .toc {
     font-size: 0.85rem;
     line-height: 1.45;
-  }
-
-  .toc-title {
-    margin: 0 0 0.65rem;
-    font-size: 0.72rem;
-    font-weight: 600;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-    color: var(--text-muted);
   }
 
   .toc-list {

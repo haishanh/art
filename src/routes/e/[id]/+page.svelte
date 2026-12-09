@@ -54,49 +54,48 @@
   <title>{data.artifact.title}</title>
 </svelte:head>
 
-<div class={['artifact-layout', data.toc.length > 0 && 'has-toc']}>
+<article class={['artifact-layout', data.toc.length > 0 && 'has-toc']}>
+  <header class="artifact-header">
+    <h1>{data.artifact.title}</h1>
+    <div class="artifact-meta">
+      <time datetime={data.artifact.updated_at}>Updated {updatedLabel} UTC</time>
+      {#if data.artifact.tags.length > 0}
+        <ul class="tags" aria-label="Tags">
+          {#each data.artifact.tags as tag (tag)}
+            <li class="tag">{tag}</li>
+          {/each}
+        </ul>
+      {/if}
+    </div>
+  </header>
+
   {#if data.toc.length > 0}
     <aside class="toc-sidebar">
       <TableOfContents items={data.toc} />
     </aside>
+
+    <details class="toc-mobile">
+      <summary>Table of contents</summary>
+      <div class="toc-mobile-body">
+        <TableOfContents items={data.toc} />
+      </div>
+    </details>
   {/if}
 
-  <article class="artifact-page">
-    <header class="artifact-header">
-      <h1>{data.artifact.title}</h1>
-      <div class="artifact-meta">
-        <time datetime={data.artifact.updated_at}>Updated {updatedLabel} UTC</time>
-        {#if data.artifact.tags.length > 0}
-          <ul class="tags" aria-label="Tags">
-            {#each data.artifact.tags as tag (tag)}
-              <li class="tag">{tag}</li>
-            {/each}
-          </ul>
-        {/if}
-      </div>
-    </header>
-
-    {#if data.toc.length > 0}
-      <details class="toc-mobile">
-        <summary>On this page</summary>
-        <div class="toc-mobile-body">
-          <TableOfContents items={data.toc} />
-        </div>
-      </details>
-    {/if}
-
-    <div class="markdown-body" {@attach enhanceCodeBlocks(data.html)}>
-      <!-- eslint-disable-next-line svelte/no-at-html-tags -->
-      {@html data.html}
-    </div>
-  </article>
-</div>
+  <div class="markdown-body" {@attach enhanceCodeBlocks(data.html)}>
+    <!-- eslint-disable-next-line svelte/no-at-html-tags -->
+    {@html data.html}
+  </div>
+</article>
 
 <style>
   .artifact-layout {
     max-width: 760px;
     margin: 0 auto;
     padding: 2.5rem 1.5rem 4rem;
+    font-family: 'Allo', system-ui, sans-serif;
+    color: var(--text);
+    line-height: 1.7;
   }
 
   .artifact-layout.has-toc {
@@ -107,8 +106,14 @@
     align-items: start;
   }
 
+  .artifact-layout.has-toc .artifact-header {
+    grid-column: 2;
+    grid-row: 1;
+  }
+
   .toc-sidebar {
     grid-column: 1;
+    grid-row: 2;
     justify-self: end;
     width: 220px;
     position: sticky;
@@ -117,8 +122,10 @@
     overflow-y: auto;
   }
 
-  .artifact-layout.has-toc .artifact-page {
+  .artifact-layout.has-toc .markdown-body {
     grid-column: 2;
+    grid-row: 2;
+    min-width: 0;
   }
 
   .toc-mobile {
@@ -141,10 +148,6 @@
     margin-top: 0.75rem;
   }
 
-  .toc-mobile-body :global(.toc-title) {
-    display: none;
-  }
-
   @media (max-width: 1280px) {
     .artifact-layout.has-toc {
       max-width: 760px;
@@ -158,13 +161,6 @@
     .toc-mobile {
       display: block;
     }
-  }
-
-  .artifact-page {
-    min-width: 0;
-    font-family: 'Allo', system-ui, sans-serif;
-    color: var(--text);
-    line-height: 1.7;
   }
 
   .artifact-header {
@@ -208,6 +204,10 @@
   }
 
   .markdown-body :global {
+    :first-child {
+      margin-top: 0;
+    }
+
     h1,
     h2,
     h3,
