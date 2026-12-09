@@ -67,9 +67,12 @@
         {/if}
       </p>
     </div>
-    <form method="POST" action="/logout">
-      <button type="submit" class="logout-btn">Sign out</button>
-    </form>
+    <div class="header-actions">
+      <a href="/settings" class="header-btn">Settings</a>
+      <form method="POST" action="/logout">
+        <button type="submit" class="header-btn">Sign out</button>
+      </form>
+    </div>
   </header>
 
   <form method="GET" action="/" class="search-form" role="search">
@@ -186,7 +189,15 @@
     color: var(--text-muted);
   }
 
-  .logout-btn {
+  .header-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  .header-btn {
+    display: inline-flex;
+    align-items: center;
     padding: 0.4rem 0.8rem;
     border: 1px solid var(--border);
     border-radius: 9999px;
@@ -194,6 +205,7 @@
     color: var(--text-muted);
     font: inherit;
     font-size: 0.825rem;
+    text-decoration: none;
     cursor: pointer;
     transition:
       color 120ms ease,
@@ -201,8 +213,8 @@
       background-color 120ms ease;
   }
 
-  .logout-btn:hover,
-  .logout-btn:focus-visible {
+  .header-btn:hover,
+  .header-btn:focus-visible {
     color: var(--text);
     border-color: var(--border-quote);
     background: var(--surface);
