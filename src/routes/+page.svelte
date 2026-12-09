@@ -5,8 +5,30 @@
 
   let { data }: PageProps = $props();
   let query = $derived(data.query);
+  let searchInputEl: HTMLInputElement | undefined;
 
   let clearTagHref = $derived(data.query ? `/?q=${encodeURIComponent(data.query)}` : '/');
+
+  function captureSearchInput(node: HTMLInputElement) {
+    searchInputEl = node;
+    return () => {
+      searchInputEl = undefined;
+    };
+  }
+
+  function isEditableTarget(target: EventTarget | null): boolean {
+    if (!(target instanceof HTMLElement)) return false;
+    const tag = target.tagName;
+    return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target.isContentEditable;
+  }
+
+  function handleWindowKeydown(event: KeyboardEvent) {
+    if (event.key !== '/' || event.metaKey || event.ctrlKey || event.altKey) return;
+    if (isEditableTarget(event.target)) return;
+    event.preventDefault();
+    searchInputEl?.focus();
+    searchInputEl?.select();
+  }
 
   function clearSearch() {
     query = '';
@@ -47,6 +69,8 @@
   }
 </script>
 
+<svelte:window onkeydown={handleWindowKeydown} />
+
 <svelte:head>
   <title>{data.query ? `Search: ${data.query} · Artifacts` : 'Artifacts'}</title>
 </svelte:head>
@@ -85,6 +109,7 @@
       <Search size={16} strokeWidth={2} />
     </span>
     <input
+      {@attach captureSearchInput}
       type="search"
       name="q"
       bind:value={query}
