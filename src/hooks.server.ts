@@ -131,12 +131,14 @@ export const handle: Handle = async ({ event, resolve }) => {
         : html.replace('<html lang="en">', `<html lang="en" data-theme="${theme}">`)
   });
 
-  response.headers.set('x-content-type-options', 'nosniff');
-  response.headers.set('x-frame-options', 'DENY');
-  response.headers.set(
-    'referrer-policy',
-    pathname.startsWith('/s/') ? 'no-referrer' : 'same-origin'
-  );
+  const headers = new Headers(response.headers);
+  headers.set('x-content-type-options', 'nosniff');
+  headers.set('x-frame-options', 'DENY');
+  headers.set('referrer-policy', pathname.startsWith('/s/') ? 'no-referrer' : 'same-origin');
 
-  return response;
+  return new Response(response.body, {
+    status: response.status,
+    statusText: response.statusText,
+    headers
+  });
 };
