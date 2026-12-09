@@ -4,6 +4,7 @@
 !.gemini
 !.pi
 !.vscode
+!.dev.vars.example
 
 node_modules
 /build

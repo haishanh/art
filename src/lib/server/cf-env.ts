@@ -1,5 +1,9 @@
 import { env } from 'cloudflare:workers';
 
-export function getEnv(): Env {
-  return env;
+export interface AppEnv extends Env {
+  ADMIN_PASSWORD?: string;
+}
+
+export function getEnv(): AppEnv {
+  return env as AppEnv;
 }
