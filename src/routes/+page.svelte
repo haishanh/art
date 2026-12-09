@@ -439,7 +439,7 @@
     margin: 0;
     padding: 0;
     display: grid;
-    gap: 0.5rem;
+    gap: 0.25rem;
   }
 
   .artifact-item {
@@ -447,26 +447,21 @@
     display: flex;
     flex-direction: column;
     gap: 0.4rem;
-    padding: 0.95rem 1.1rem;
-    border: 1px solid var(--border);
-    border-radius: 0.625rem;
-    background: var(--bg);
-    transition:
-      border-color 120ms ease,
-      background-color 120ms ease;
-  }
-
-  .artifact-item:hover {
-    border-color: var(--border-quote);
-    background: var(--surface-subtle);
+    padding: 0.85rem 0;
   }
 
   .artifact-title-link {
     font-size: 1.05rem;
     font-weight: 500;
     line-height: 1.35;
-    color: inherit;
+    color: var(--text);
     text-decoration: none;
+    transition: color 120ms ease;
+  }
+
+  .artifact-item:hover .artifact-title-link,
+  .artifact-title-link:focus-visible {
+    color: var(--link);
   }
 
   .artifact-title-link::after {
