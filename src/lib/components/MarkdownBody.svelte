@@ -91,11 +91,6 @@
       color: var(--link);
     }
 
-    h2 {
-      padding-bottom: 0.3em;
-      border-bottom: 1px solid var(--border-subtle);
-    }
-
     p,
     ul,
     ol,
