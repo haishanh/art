@@ -108,6 +108,13 @@ export const handle: Handle = async ({ event, resolve }) => {
       }
       event.locals.authenticated = true;
     }
+  } else if (pathname.startsWith('/api/')) {
+    if (!hasSession) {
+      return new Response(JSON.stringify({ error: 'Unauthorized' }), {
+        status: 401,
+        headers: { 'content-type': 'application/json' }
+      });
+    }
   } else if (!isPublicPath(pathname) && !hasSession) {
     const next = encodeURIComponent(pathname + url.search);
     return new Response(null, {

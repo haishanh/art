@@ -54,7 +54,7 @@ const IMAGE_EXTENSIONS: Record<string, string> = {
 
 export const ALLOWED_IMAGE_TYPES = Object.keys(IMAGE_EXTENSIONS) as [string, ...string[]];
 
-const MAX_IMAGE_BYTES = 10 * 1024 * 1024; // 10 MiB
+export const MAX_IMAGE_BYTES = 10 * 1024 * 1024; // 10 MiB
 
 function parseTags(raw: string): string[] {
   try {
@@ -381,12 +381,12 @@ export async function deleteArtifact(
   return { deleted: true, deletedImages };
 }
 
-export async function uploadImage(
+export async function uploadImageBytes(
   db: D1Database,
   images: R2Bucket,
   origin: string,
   input: {
-    data_base64: string;
+    bytes: Uint8Array | ArrayBuffer;
     content_type: string;
     filename?: string;
     artifact_id?: string;
@@ -399,7 +399,7 @@ export async function uploadImage(
     );
   }
 
-  const bytes = decodeBase64(input.data_base64);
+  const bytes = input.bytes instanceof Uint8Array ? input.bytes : new Uint8Array(input.bytes);
   if (bytes.byteLength === 0) {
     throw new Error('Image data cannot be empty.');
   }
@@ -453,6 +453,26 @@ export async function uploadImage(
     },
     origin
   );
+}
+
+export async function uploadImage(
+  db: D1Database,
+  images: R2Bucket,
+  origin: string,
+  input: {
+    data_base64: string;
+    content_type: string;
+    filename?: string;
+    artifact_id?: string;
+  }
+): Promise<ImageRecord> {
+  const bytes = decodeBase64(input.data_base64);
+  return uploadImageBytes(db, images, origin, {
+    bytes,
+    content_type: input.content_type,
+    filename: input.filename,
+    artifact_id: input.artifact_id
+  });
 }
 
 export async function listImages(
