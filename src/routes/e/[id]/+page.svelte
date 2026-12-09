@@ -1,8 +1,8 @@
 <script lang="ts">
   import { ArrowLeft, Check, Copy, Download, Pencil, Share2 } from '@lucide/svelte';
-  import { Tooltip } from 'bits-ui';
   import MarkdownBody from '#lib/components/MarkdownBody.svelte';
   import TableOfContents from '#lib/components/TableOfContents.svelte';
+  import Tooltip from '#lib/components/Tooltip.svelte';
   import type { PageProps } from './$types';
 
   let { data, form }: PageProps = $props();
@@ -76,84 +76,70 @@
         <span>Artifacts</span>
       </a>
       <div class="header-actions">
-        <Tooltip.Root>
-          <Tooltip.Trigger
-            type="button"
-            class="icon-action {copiedRaw ? 'copied' : ''}"
-            onclick={copyRawMarkdown}
-            disabled={copyingRaw}
-            aria-label={copiedRaw ? 'Copied markdown' : 'Copy markdown'}
-          >
-            {#if copiedRaw}
-              <Check size={16} strokeWidth={2.1} aria-hidden="true" />
-            {:else}
-              <Copy size={16} strokeWidth={1.85} aria-hidden="true" />
-            {/if}
-          </Tooltip.Trigger>
-          <Tooltip.Portal>
-            <Tooltip.Content sideOffset={6} class="art-tooltip">
-              {copiedRaw ? 'Copied!' : 'Copy .md'}
-            </Tooltip.Content>
-          </Tooltip.Portal>
-        </Tooltip.Root>
+        <Tooltip label={copiedRaw ? 'Copied!' : 'Copy .md'}>
+          {#snippet trigger({ props })}
+            <button
+              {...props}
+              type="button"
+              class={['icon-action', copiedRaw && 'copied']}
+              onclick={copyRawMarkdown}
+              disabled={copyingRaw}
+              aria-label={copiedRaw ? 'Copied markdown' : 'Copy markdown'}
+            >
+              {#if copiedRaw}
+                <Check size={16} strokeWidth={2.1} aria-hidden="true" />
+              {:else}
+                <Copy size={16} strokeWidth={1.85} aria-hidden="true" />
+              {/if}
+            </button>
+          {/snippet}
+        </Tooltip>
 
-        <Tooltip.Root>
-          <Tooltip.Trigger>
-            {#snippet child({ props })}
-              <a
-                {...props}
-                href="{rawMdPath}?download=1"
-                class="icon-action"
-                aria-label="Download markdown"
-              >
-                <Download size={16} strokeWidth={1.85} aria-hidden="true" />
-              </a>
-            {/snippet}
-          </Tooltip.Trigger>
-          <Tooltip.Portal>
-            <Tooltip.Content sideOffset={6} class="art-tooltip">Download .md</Tooltip.Content>
-          </Tooltip.Portal>
-        </Tooltip.Root>
+        <Tooltip label="Download .md">
+          {#snippet trigger({ props })}
+            <a
+              {...props}
+              href="{rawMdPath}?download=1"
+              class="icon-action"
+              aria-label="Download markdown"
+            >
+              <Download size={16} strokeWidth={1.85} aria-hidden="true" />
+            </a>
+          {/snippet}
+        </Tooltip>
 
-        <Tooltip.Root>
-          <Tooltip.Trigger
-            type="button"
-            class="icon-action {shareOpen ? 'active' : ''}"
-            aria-expanded={shareOpen}
-            aria-label={data.shares.length > 0
-              ? `Share snapshot (${data.shares.length} active)`
-              : 'Share snapshot'}
-            onclick={() => (shareOpen = !shareOpen)}
-          >
-            <Share2 size={16} strokeWidth={1.85} aria-hidden="true" />
-            {#if data.shares.length > 0}
-              <span class="share-dot" aria-hidden="true"></span>
-            {/if}
-          </Tooltip.Trigger>
-          <Tooltip.Portal>
-            <Tooltip.Content sideOffset={6} class="art-tooltip">
-              {data.shares.length > 0 ? `Share (${data.shares.length} active)` : 'Share'}
-            </Tooltip.Content>
-          </Tooltip.Portal>
-        </Tooltip.Root>
+        <Tooltip label={data.shares.length > 0 ? `Share (${data.shares.length} active)` : 'Share'}>
+          {#snippet trigger({ props })}
+            <button
+              {...props}
+              type="button"
+              class={['icon-action', shareOpen && 'active']}
+              aria-expanded={shareOpen}
+              aria-label={data.shares.length > 0
+                ? `Share snapshot (${data.shares.length} active)`
+                : 'Share snapshot'}
+              onclick={() => (shareOpen = !shareOpen)}
+            >
+              <Share2 size={16} strokeWidth={1.85} aria-hidden="true" />
+              {#if data.shares.length > 0}
+                <span class="share-dot" aria-hidden="true"></span>
+              {/if}
+            </button>
+          {/snippet}
+        </Tooltip>
 
-        <Tooltip.Root>
-          <Tooltip.Trigger>
-            {#snippet child({ props })}
-              <a
-                {...props}
-                href="/e/{encodeURIComponent(data.artifact.id)}/edit"
-                class="icon-action"
-                aria-label="Edit artifact"
-              >
-                <Pencil size={16} strokeWidth={1.85} aria-hidden="true" />
-              </a>
-            {/snippet}
-          </Tooltip.Trigger>
-          <Tooltip.Portal>
-            <Tooltip.Content sideOffset={6} class="art-tooltip">Edit</Tooltip.Content>
-          </Tooltip.Portal>
-        </Tooltip.Root>
+        <Tooltip label="Edit">
+          {#snippet trigger({ props })}
+            <a
+              {...props}
+              href="/e/{encodeURIComponent(data.artifact.id)}/edit"
+              class="icon-action"
+              aria-label="Edit artifact"
+            >
+              <Pencil size={16} strokeWidth={1.85} aria-hidden="true" />
+            </a>
+          {/snippet}
+        </Tooltip>
       </div>
     </div>
 
@@ -366,7 +352,7 @@
     color: var(--text);
   }
 
-  :global(.icon-action) {
+  .icon-action {
     position: relative;
     display: inline-flex;
     align-items: center;
@@ -386,20 +372,20 @@
       background-color 120ms ease;
   }
 
-  :global(.icon-action:hover),
-  :global(.icon-action:focus-visible),
-  :global(.icon-action.active) {
+  .icon-action:hover,
+  .icon-action:focus-visible,
+  .icon-action.active {
     color: var(--text);
     border-color: var(--border);
     background: var(--surface-subtle);
     outline: none;
   }
 
-  :global(.icon-action.copied) {
+  .icon-action.copied {
     color: var(--copy-success);
   }
 
-  :global(.icon-action:disabled) {
+  .icon-action:disabled {
     opacity: 0.5;
     cursor: wait;
   }
@@ -412,20 +398,6 @@
     height: 0.38rem;
     border-radius: 9999px;
     background: var(--link);
-  }
-
-  :global(.art-tooltip) {
-    z-index: 60;
-    padding: 0.28rem 0.55rem;
-    border: 1px solid var(--border);
-    border-radius: 0.4rem;
-    background: var(--bg);
-    color: var(--text);
-    font-size: 0.75rem;
-    font-weight: 500;
-    line-height: 1.2;
-    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.14);
-    pointer-events: none;
   }
 
   .share-panel {
