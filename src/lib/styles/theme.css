@@ -1,0 +1,119 @@
+:root {
+	color-scheme: light dark;
+	--bg: #ffffff;
+	--text: #18181b;
+	--text-muted: #71717a;
+	--text-blockquote: #52525b;
+	--border: #e4e4e7;
+	--border-subtle: #f4f4f5;
+	--border-quote: #d4d4d8;
+	--surface: #f4f4f5;
+	--surface-subtle: #fafafa;
+	--tag-text: #3f3f46;
+	--link: #2563eb;
+	--code-bg: #f4f4f5;
+	--pre-bg: #f6f8fa;
+	--pre-text: #1f2328;
+	--pre-border: #d0d7de;
+	--copy-bg: rgba(255, 255, 255, 0.88);
+	--copy-bg-hover: #ffffff;
+	--copy-border: rgba(31, 35, 40, 0.16);
+	--copy-border-hover: rgba(31, 35, 40, 0.32);
+	--copy-text: #57606a;
+	--copy-text-hover: #1f2328;
+	--copy-success: #1a7f37;
+	--copy-success-border: rgba(26, 127, 55, 0.45);
+}
+
+@media (prefers-color-scheme: dark) {
+	:root:not([data-theme='light']) {
+		color-scheme: dark;
+		--bg: #0c0c0f;
+		--text: #f4f4f5;
+		--text-muted: #a1a1aa;
+		--text-blockquote: #a1a1aa;
+		--border: #27272a;
+		--border-subtle: #1f1f23;
+		--border-quote: #3f3f46;
+		--surface: #18181b;
+		--surface-subtle: #141417;
+		--tag-text: #d4d4d8;
+		--link: #60a5fa;
+		--code-bg: #27272a;
+		--pre-bg: #0d1117;
+		--pre-text: #e6edf3;
+		--pre-border: #30363d;
+		--copy-bg: rgba(22, 27, 34, 0.88);
+		--copy-bg-hover: rgba(33, 38, 45, 0.96);
+		--copy-border: rgba(240, 246, 252, 0.16);
+		--copy-border-hover: rgba(240, 246, 252, 0.32);
+		--copy-text: #8b949e;
+		--copy-text-hover: #f0f6fc;
+		--copy-success: #3fb950;
+		--copy-success-border: rgba(63, 185, 80, 0.45);
+	}
+}
+
+:root[data-theme='dark'] {
+	color-scheme: dark;
+	--bg: #0c0c0f;
+	--text: #f4f4f5;
+	--text-muted: #a1a1aa;
+	--text-blockquote: #a1a1aa;
+	--border: #27272a;
+	--border-subtle: #1f1f23;
+	--border-quote: #3f3f46;
+	--surface: #18181b;
+	--surface-subtle: #141417;
+	--tag-text: #d4d4d8;
+	--link: #60a5fa;
+	--code-bg: #27272a;
+	--pre-bg: #0d1117;
+	--pre-text: #e6edf3;
+	--pre-border: #30363d;
+	--copy-bg: rgba(22, 27, 34, 0.88);
+	--copy-bg-hover: rgba(33, 38, 45, 0.96);
+	--copy-border: rgba(240, 246, 252, 0.16);
+	--copy-border-hover: rgba(240, 246, 252, 0.32);
+	--copy-text: #8b949e;
+	--copy-text-hover: #f0f6fc;
+	--copy-success: #3fb950;
+	--copy-success-border: rgba(63, 185, 80, 0.45);
+}
+
+:root[data-theme='light'] {
+	color-scheme: light;
+}
+
+body {
+	margin: 0;
+	background: var(--bg);
+	color: var(--text);
+	font-family: 'Allo', system-ui, sans-serif;
+	transition:
+		background-color 150ms ease,
+		color 150ms ease;
+}
+
+code,
+pre,
+kbd,
+samp {
+	font-family:
+		'JetBrains Mono Variable', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+/* Shiki dual-theme switching (default light, switch to dark vars in dark mode) */
+@media (prefers-color-scheme: dark) {
+	:root:not([data-theme='light']) .shiki,
+	:root:not([data-theme='light']) .shiki span {
+		color: var(--shiki-dark) !important;
+		background-color: var(--shiki-dark-bg) !important;
+	}
+}
+
+:root[data-theme='dark'] .shiki,
+:root[data-theme='dark'] .shiki span {
+	color: var(--shiki-dark) !important;
+	background-color: var(--shiki-dark-bg) !important;
+}

@@ -80,14 +80,14 @@
 		margin: 0 auto;
 		padding: 2.5rem 1.5rem 4rem;
 		font-family: 'Allo', system-ui, sans-serif;
-		color: #18181b;
+		color: var(--text);
 		line-height: 1.7;
 	}
 
 	.artifact-header {
 		margin-bottom: 2rem;
 		padding-bottom: 1.25rem;
-		border-bottom: 1px solid #e4e4e7;
+		border-bottom: 1px solid var(--border);
 	}
 
 	.artifact-header h1 {
@@ -103,7 +103,7 @@
 		align-items: center;
 		gap: 0.75rem;
 		font-size: 0.875rem;
-		color: #71717a;
+		color: var(--text-muted);
 	}
 
 	.tags {
@@ -118,8 +118,8 @@
 	.tag {
 		padding: 0.15rem 0.55rem;
 		border-radius: 9999px;
-		background: #f4f4f5;
-		color: #3f3f46;
+		background: var(--surface);
+		color: var(--tag-text);
 		font-size: 0.75rem;
 		font-weight: 500;
 	}
@@ -137,7 +137,7 @@
 
 		h2 {
 			padding-bottom: 0.3em;
-			border-bottom: 1px solid #f4f4f5;
+			border-bottom: 1px solid var(--border-subtle);
 		}
 
 		p,
@@ -150,7 +150,7 @@
 		}
 
 		a {
-			color: #2563eb;
+			color: var(--link);
 			text-decoration: underline;
 			text-underline-offset: 2px;
 		}
@@ -167,7 +167,7 @@
 			font-family:
 				'JetBrains Mono Variable', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 			font-size: 0.9em;
-			background: #f4f4f5;
+			background: var(--code-bg);
 			padding: 0.15em 0.35em;
 			border-radius: 0.25rem;
 		}
@@ -183,8 +183,9 @@
 		}
 
 		pre {
-			background: #0d1117;
-			color: #e6edf3;
+			background: var(--pre-bg);
+			color: var(--pre-text);
+			border: 1px solid var(--pre-border);
 			padding: 1rem 1.25rem;
 			border-radius: 0.5rem;
 			overflow-x: auto;
@@ -200,8 +201,8 @@
 		blockquote {
 			margin-left: 0;
 			padding: 0.25rem 1rem;
-			border-left: 3px solid #d4d4d8;
-			color: #52525b;
+			border-left: 3px solid var(--border-quote);
+			color: var(--text-blockquote);
 		}
 
 		table {
@@ -212,19 +213,19 @@
 
 		th,
 		td {
-			border: 1px solid #e4e4e7;
+			border: 1px solid var(--border);
 			padding: 0.5rem 0.75rem;
 			text-align: left;
 		}
 
 		th {
-			background: #fafafa;
+			background: var(--surface-subtle);
 			font-weight: 600;
 		}
 
 		hr {
 			border: 0;
-			border-top: 1px solid #e4e4e7;
+			border-top: 1px solid var(--border);
 			margin: 2rem 0;
 		}
 	}
