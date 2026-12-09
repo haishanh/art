@@ -22,6 +22,8 @@ describe('/e/[id] page server load', () => {
       content: [
         '## Overview',
         '',
+        '### Details',
+        '',
         'See ![diagram](/images/test.png) and [bad](javascript:alert(1)).',
         '',
         '<script>alert("xss")</script>',
@@ -51,7 +53,12 @@ describe('/e/[id] page server load', () => {
     expect(result.artifact.id).toBe('hello-doc');
     expect(result.artifact.title).toBe('Hello Doc');
     expect(result.artifact.tags).toEqual(['guide']);
-    expect(result.html).toContain('<h2>Overview</h2>');
+    expect(result.html).toContain('<h2 id="overview">Overview</h2>');
+    expect(result.html).toContain('<h3 id="details">Details</h3>');
+    expect(result.toc).toEqual([
+      { id: 'overview', text: 'Overview', depth: 2 },
+      { id: 'details', text: 'Details', depth: 3 }
+    ]);
     expect(result.html).toContain('<img src="/images/test.png" alt="diagram">');
     expect(result.html).toContain('<table>');
     expect(result.html).toContain(

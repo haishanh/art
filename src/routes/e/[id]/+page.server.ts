@@ -15,7 +15,7 @@ export const load: PageServerLoad = async ({ params }) => {
     error(404, `Artifact "${params.id}" not found.`);
   }
 
-  const html = await renderMarkdown(artifact.content);
+  const { html, toc } = await renderMarkdown(artifact.content);
 
   return {
     artifact: {
@@ -25,6 +25,7 @@ export const load: PageServerLoad = async ({ params }) => {
       created_at: artifact.created_at,
       updated_at: artifact.updated_at
     },
-    html
+    html,
+    toc
   };
 };

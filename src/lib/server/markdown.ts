@@ -28,6 +28,78 @@ import tsx from 'shiki/langs/tsx.mjs';
 import typescript from 'shiki/langs/typescript.mjs';
 import yaml from 'shiki/langs/yaml.mjs';
 
+export interface TocItem {
+  id: string;
+  text: string;
+  depth: number;
+}
+
+export interface RenderedMarkdown {
+  html: string;
+  toc: TocItem[];
+}
+
+interface HastNode {
+  type: string;
+  tagName?: string;
+  value?: string;
+  properties?: Record<string, unknown>;
+  children?: HastNode[];
+}
+
+const HEADING_DEPTHS: Record<string, number> = {
+  h1: 1,
+  h2: 2,
+  h3: 3,
+  h4: 4
+};
+
+function extractText(node: HastNode): string {
+  if (node.type === 'text') return node.value ?? '';
+  if (!node.children) return '';
+  return node.children.map(extractText).join('');
+}
+
+function slugify(text: string): string {
+  return text
+    .toLowerCase()
+    .trim()
+    .replace(/[^\p{L}\p{N}\s-]/gu, '')
+    .replace(/\s+/g, '-')
+    .replace(/-+/g, '-')
+    .replace(/^-|-$/g, '');
+}
+
+function rehypeExtractToc(toc: TocItem[]) {
+  return () => (tree: HastNode) => {
+    const counts = new Map<string, number>();
+
+    function walk(node: HastNode) {
+      if (node.type === 'element' && node.tagName && node.tagName in HEADING_DEPTHS) {
+        const text = extractText(node).trim();
+        if (text) {
+          const base = slugify(text) || 'section';
+          const count = counts.get(base) ?? 0;
+          counts.set(base, count + 1);
+          const id = count === 0 ? base : `${base}-${count}`;
+
+          node.properties ??= {};
+          node.properties.id = id;
+          toc.push({ id, text, depth: HEADING_DEPTHS[node.tagName] });
+        }
+      }
+
+      if (node.children) {
+        for (const child of node.children) {
+          walk(child);
+        }
+      }
+    }
+
+    walk(tree);
+  };
+}
+
 const highlighter = createHighlighterCoreSync({
   themes: [githubLightDefault, githubDarkDefault],
   langs: [
@@ -53,21 +125,27 @@ const highlighter = createHighlighterCoreSync({
   engine: createJavaScriptRegexEngine({ forgiving: true })
 });
 
-const processor = unified()
-  .use(remarkParse)
-  .use(remarkGfm)
-  .use(remarkRehype)
-  .use(rehypeSanitize)
-  .use(rehypeShikiFromHighlighter, highlighter, {
-    themes: {
-      light: 'github-light-default',
-      dark: 'github-dark-default'
-    },
-    fallbackLanguage: 'text'
-  })
-  .use(rehypeStringify);
+export async function renderMarkdown(markdownContent: string): Promise<RenderedMarkdown> {
+  const toc: TocItem[] = [];
 
-export async function renderMarkdown(markdownContent: string): Promise<string> {
-  const file = await processor.process(markdownContent);
-  return String(file);
+  const file = await unified()
+    .use(remarkParse)
+    .use(remarkGfm)
+    .use(remarkRehype)
+    .use(rehypeSanitize)
+    .use(rehypeExtractToc(toc))
+    .use(rehypeShikiFromHighlighter, highlighter, {
+      themes: {
+        light: 'github-light-default',
+        dark: 'github-dark-default'
+      },
+      fallbackLanguage: 'text'
+    })
+    .use(rehypeStringify)
+    .process(markdownContent);
+
+  return {
+    html: String(file),
+    toc
+  };
 }
