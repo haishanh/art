@@ -1,54 +1,40 @@
-# sv
+# art
 
-Everything you need to build a Svelte project, powered by [`sv`](https://github.com/sveltejs/cli).
+A personal, single-owner markdown artifact store and Streamable HTTP **MCP server** built with SvelteKit and deployed on Cloudflare Workers (D1 + private R2).
 
-## Creating a project
+## Features
 
-If you're seeing this, you've probably already done this step. Congrats!
+- **Markdown viewer (`/e/[id]`):** SSR GFM, Shiki dual-theme syntax highlighting, Pele SSR Mermaid diagrams, KaTeX math, GitHub callouts, sticky TOC, and one-click copy/download `.md`.
+- **Search & navigation:** Bilingual English + Chinese FTS5 search, tag filtering, `/` to search, and `Cmd/Ctrl+K` quick switcher.
+- **Web editor & images:** Create/edit artifacts with `Cmd+V` paste and drag-and-drop R2 image upload, plus an `/images` gallery with orphan cleanup.
+- **Public snapshot shares (`/s/[token]`):** Immutable fixed-version share links with optional expiry, instant revocation, and allowlisted image access.
+- **Auth & MCP (`/mcp`):** Single-owner password login (with D1 rate limiting), OAuth 2.1 (PKCE `S256`, DCR/CIMD, opaque rotating tokens), and `/settings` token/session/share management.
 
-```sh
-# create a new project
-npx sv create my-app
-```
+## Local Development
 
-To recreate this project with the same configuration:
+1. Install dependencies and configure a local password:
 
-```sh
-# recreate this project
-pnpm dlx sv@1.7.1 create --template minimal --types ts --add vitest="usages:unit,component" playwright="demo:yes" enhanced-img devtools="plugins:rolldown,vite,vitest,oxc" sveltekit-adapter="adapter:cloudflare+cfTarget:workers" mdsvex="plugins:anchors,code-blocks,external-links,figures,page-data,toc,callouts,steps" ai-tools="ide:pi,gemini+tools:mcp,svelte-code-writer,svelte-core-bestpractices,svelte-file-editor+mcpSetup:remote+agentsMd:yes+optInSkills:none" experimental="features:async,remoteFunctions" --install pnpm art
-```
+   ```sh
+   pnpm install
+   echo 'ADMIN_PASSWORD=your-local-password' > .dev.vars
+   ```
 
-## Adding features
+2. Apply D1 migrations locally and start the dev server:
 
-Add features to your project with `sv add`:
+   ```sh
+   pnpm db:migrate:local
+   pnpm dev
+   ```
 
-```sh
-npx sv add
-```
-
-For example, to add Tailwind CSS:
-
-```sh
-npx sv add tailwindcss
-```
-
-## Developing
-
-Once you've created a project and installed dependencies with `npm install` (or `pnpm install` or `yarn`), start a development server:
+## Commands
 
 ```sh
-npm run dev
-
-# or start the server and open the app in a new browser tab
-npm run dev -- --open
+pnpm format            # Format with rsvelte
+pnpm lint              # Lint with rsvelte
+pnpm check             # Wrangler types + SvelteKit sync + typecheck
+pnpm vitest run        # Run unit/server tests (in-memory node:sqlite)
+pnpm db:migrate:remote # Apply D1 migrations to Cloudflare
+pnpm deploy            # Build and deploy Worker to Cloudflare
 ```
 
-## Building
-
-To create a production version of your app:
-
-```sh
-npm run build
-```
-
-You can preview the production build with `npm run preview`.
+Set the production password once via `pnpm exec wrangler secret put ADMIN_PASSWORD`.
