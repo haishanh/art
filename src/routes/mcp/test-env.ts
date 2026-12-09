@@ -23,10 +23,12 @@ export function createTestEnv(): {
     resolve(process.cwd(), 'migrations/0004_login_rate_limit.sql'),
     'utf8'
   );
+  const migration5 = readFileSync(resolve(process.cwd(), 'migrations/0005_shares.sql'), 'utf8');
   sqlite.exec(migration1);
   sqlite.exec(migration2);
   sqlite.exec(migration3);
   sqlite.exec(migration4);
+  sqlite.exec(migration5);
 
   const db = {
     prepare(query: string) {
