@@ -149,6 +149,15 @@
 			margin: 1em 0;
 		}
 
+		li + li {
+			margin-top: 0.5em;
+		}
+
+		li > ul,
+		li > ol {
+			margin: 0.4em 0;
+		}
+
 		a {
 			color: var(--link);
 			text-decoration: underline;
