@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { ArrowLeft, Check, Copy, Trash2 } from '@lucide/svelte';
+  import { ArrowLeft, Check, Copy, Trash } from '@lucide/svelte';
   import ConfirmDialog from '#lib/components/ConfirmDialog.svelte';
   import Tooltip from '#lib/components/Tooltip.svelte';
   import type { PageProps } from './$types';
@@ -121,7 +121,7 @@
                 <Tooltip label="Delete image from R2">
                   {#snippet trigger({ props })}
                     <button {...props} type="submit" class="action-btn delete">
-                      <Trash2 size={14} strokeWidth={2} aria-hidden="true" />
+                      <Trash size={14} strokeWidth={2} aria-hidden="true" />
                       <span>Delete</span>
                     </button>
                   {/snippet}
