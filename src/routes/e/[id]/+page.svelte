@@ -267,14 +267,25 @@
   .artifact-layout.has-toc .toc-sidebar {
     grid-column: 1;
     grid-row: 2;
-    justify-self: start;
+    justify-self: stretch;
     width: 100%;
-    max-width: 240px;
     position: sticky;
     top: 2.5rem;
+    min-height: calc(100vh - 5rem);
     max-height: calc(100vh - 5rem);
     overflow-y: auto;
     padding-right: 0.75rem;
+  }
+
+  .artifact-layout.has-toc .toc-sidebar > :global(.toc) {
+    max-width: 240px;
+    opacity: 0.35;
+    transition: opacity 200ms ease;
+  }
+
+  .artifact-layout.has-toc .toc-sidebar:hover > :global(.toc),
+  .artifact-layout.has-toc .toc-sidebar:focus-within > :global(.toc) {
+    opacity: 1;
   }
 
   .artifact-layout.has-toc .artifact-body {
