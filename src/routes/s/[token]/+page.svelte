@@ -58,7 +58,7 @@
     max-width: 860px;
     margin: 0 auto;
     padding: 2.5rem 1.5rem 4rem;
-    font-family: 'Allo', system-ui, sans-serif;
+    font-family: 'IBM Plex Sans Variable', system-ui, sans-serif;
     color: var(--text);
     line-height: 1.7;
   }

@@ -51,11 +51,11 @@
 		"wrangler": "^4.162.0"
 	},
 	"dependencies": {
+		"@fontsource-variable/ibm-plex-sans": "^5.3.1",
 		"@fontsource-variable/jetbrains-mono": "^5.3.1",
 		"@lucide/svelte": "^1.88.0",
 		"@modelcontextprotocol/sdk": "^1.32.2",
 		"@shikijs/rehype": "^4.6.1",
-		"allo-font": "^1.2.4",
 		"bits-ui": "^2.24.0",
 		"katex": "^0.19.1",
 		"pele": "^1.13.0",

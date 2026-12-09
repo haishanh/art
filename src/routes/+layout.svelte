@@ -1,5 +1,6 @@
 <script lang="ts">
-  import '#lib/styles/fonts.css';
+  import '@fontsource-variable/ibm-plex-sans/index.css';
+  import '@fontsource-variable/ibm-plex-sans/wght-italic.css';
   import '@fontsource-variable/jetbrains-mono/index.css';
   import '#lib/styles/theme.css';
   import { Tooltip } from 'bits-ui';

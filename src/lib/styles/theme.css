@@ -89,7 +89,7 @@ body {
   margin: 0;
   background: var(--bg);
   color: var(--text);
-  font-family: 'Allo', system-ui, sans-serif;
+  font-family: 'IBM Plex Sans Variable', system-ui, sans-serif;
   transition:
     background-color 150ms ease,
     color 150ms ease;
@@ -128,6 +128,6 @@ samp {
   --pele-surface-alt: var(--surface);
   --pele-border: var(--border);
   --pele-accent: var(--link);
-  --pele-font: 'Allo', system-ui, sans-serif;
+  --pele-font: 'IBM Plex Sans Variable', system-ui, sans-serif;
   --pele-radius: 6px;
 }
