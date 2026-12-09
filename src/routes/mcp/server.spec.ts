@@ -93,6 +93,8 @@ describe('/mcp markdown artifacts server', () => {
     expect(createdRes.status).toBe(200);
     const created = JSON.parse(createdRes.body.result.content[0].text);
     expect(created.id).toBe('hello-world');
+    expect(created.path).toBe('/e/hello-world');
+    expect(created.url).toBe('http://localhost:5173/e/hello-world');
     expect(created.tags).toEqual(['notes', 'intro']);
 
     const listByTag = await callMcp({
@@ -102,6 +104,7 @@ describe('/mcp markdown artifacts server', () => {
     const listed = JSON.parse(listByTag.body.result.content[0].text);
     expect(listed.count).toBe(1);
     expect(listed.artifacts[0].id).toBe('hello-world');
+    expect(listed.artifacts[0].url).toBe('http://localhost:5173/e/hello-world');
 
     const updatedRes = await callMcp({
       method: 'tools/call',
@@ -115,6 +118,7 @@ describe('/mcp markdown artifacts server', () => {
     });
     const updated = JSON.parse(updatedRes.body.result.content[0].text);
     expect(updated.content).toContain('Hello Updated');
+    expect(updated.url).toBe('http://localhost:5173/e/hello-world');
 
     const resourceRes = await callMcp({
       method: 'resources/read',
@@ -267,6 +271,7 @@ describe('/mcp markdown artifacts server', () => {
     const patchSummary = JSON.parse(patchRes.body.result.content[0].text);
     expect(patchSummary.edits_applied).toBe(3);
     expect(patchSummary.total_replacements).toBe(4);
+    expect(patchSummary.url).toBe('http://localhost:5173/e/doc');
 
     const finalRes = await callMcp({
       method: 'tools/call',
@@ -274,5 +279,6 @@ describe('/mcp markdown artifacts server', () => {
     });
     const finalDoc = JSON.parse(finalRes.body.result.content[0].text);
     expect(finalDoc.content).toBe('# Patched Title\n\nbaz bar baz\n');
+    expect(finalDoc.url).toBe('http://localhost:5173/e/doc');
   });
 });

@@ -32,6 +32,11 @@ function errorResult(message: string) {
   };
 }
 
+function artifactUrl(origin: string, id: string) {
+  const path = `/e/${encodeURIComponent(id)}`;
+  return { path, url: `${origin}${path}` };
+}
+
 export function createMcpServer({ db, images, origin }: McpServerContext): McpServer {
   const server = new McpServer({
     name: 'art-mcp',
@@ -62,7 +67,10 @@ export function createMcpServer({ db, images, origin }: McpServerContext): McpSe
     },
     async (args) => {
       const artifacts = await listArtifacts(db, args);
-      return jsonResult({ artifacts, count: artifacts.length });
+      return jsonResult({
+        artifacts: artifacts.map((a) => ({ ...a, ...artifactUrl(origin, a.id) })),
+        count: artifacts.length
+      });
     }
   );
 
@@ -81,7 +89,7 @@ export function createMcpServer({ db, images, origin }: McpServerContext): McpSe
         return errorResult(`Artifact "${id}" not found.`);
       }
       const linkedImages = await listImages(db, origin, { artifact_id: id });
-      return jsonResult({ ...artifact, images: linkedImages });
+      return jsonResult({ ...artifact, ...artifactUrl(origin, artifact.id), images: linkedImages });
     }
   );
 
@@ -103,7 +111,7 @@ export function createMcpServer({ db, images, origin }: McpServerContext): McpSe
     async (args) => {
       try {
         const artifact = await createArtifact(db, args);
-        return jsonResult(artifact);
+        return jsonResult({ ...artifact, ...artifactUrl(origin, artifact.id) });
       } catch (err) {
         return errorResult(err instanceof Error ? err.message : 'Failed to create artifact.');
       }
@@ -127,7 +135,7 @@ export function createMcpServer({ db, images, origin }: McpServerContext): McpSe
       if (!updated) {
         return errorResult(`Artifact "${id}" not found.`);
       }
-      return jsonResult(updated);
+      return jsonResult({ ...updated, ...artifactUrl(origin, updated.id) });
     }
   );
 
@@ -165,7 +173,7 @@ export function createMcpServer({ db, images, origin }: McpServerContext): McpSe
     async ({ id, edits, expected_updated_at }) => {
       try {
         const result = await patchArtifact(db, id, edits, { expected_updated_at });
-        return jsonResult(result);
+        return jsonResult({ ...result, ...artifactUrl(origin, result.id) });
       } catch (err) {
         return errorResult(err instanceof Error ? err.message : 'Failed to patch artifact.');
       }
