@@ -52,6 +52,7 @@
 		"wrangler": "^4.162.0"
 	},
 	"dependencies": {
+		"@fontsource-variable/jetbrains-mono": "^5.3.1",
 		"@modelcontextprotocol/sdk": "^1.32.2",
 		"allo-font": "^1.2.4",
 		"rehype-sanitize": "^6.0.0",

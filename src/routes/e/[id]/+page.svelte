@@ -127,7 +127,8 @@
 		}
 
 		code {
-			font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+			font-family:
+				'JetBrains Mono Variable', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 			font-size: 0.9em;
 			background: #f4f4f5;
 			padding: 0.15em 0.35em;
