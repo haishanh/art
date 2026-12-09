@@ -117,3 +117,17 @@ samp {
   color: var(--shiki-dark) !important;
   background-color: var(--shiki-dark-bg) !important;
 }
+
+/* Pele Mermaid diagram theme tokens */
+.pele {
+  --pele-bg: var(--bg);
+  --pele-fg: var(--text);
+  --pele-muted: var(--text-muted);
+  --pele-line: var(--text-muted);
+  --pele-surface: var(--surface-subtle);
+  --pele-surface-alt: var(--surface);
+  --pele-border: var(--border);
+  --pele-accent: var(--link);
+  --pele-font: 'Allo', system-ui, sans-serif;
+  --pele-radius: 6px;
+}

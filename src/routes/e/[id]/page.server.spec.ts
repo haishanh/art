@@ -38,7 +38,15 @@ describe('/e/[id] page server load', () => {
         '',
         '```unknownlang',
         'plain fallback',
-        '```'
+        '```',
+        '',
+        '```mermaid',
+        'flowchart LR',
+        '  A[Client] --> B[Worker]',
+        '```',
+        '',
+        '> [!WARNING]',
+        '> Keep secrets out of git.'
       ].join('\n')
     });
 
@@ -70,6 +78,12 @@ describe('/e/[id] page server load', () => {
     );
     expect(result.html).toContain('--shiki-dark:');
     expect(result.html).toContain('plain fallback');
+    expect(result.html).toContain('class="mermaid-diagram"');
+    expect(result.html).toContain('<svg ');
+    expect(result.html).toContain('class="pele ');
+    expect(result.html).toContain('class="callout callout-warning"');
+    expect(result.html).toContain('<p class="callout-title">Warning</p>');
+    expect(result.html).toContain('Keep secrets out of git.');
     expect(result.html).not.toContain('<script>');
     expect(result.html).not.toContain('javascript:');
   });

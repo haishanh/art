@@ -373,6 +373,62 @@
       color: var(--text-blockquote);
     }
 
+    .mermaid-diagram {
+      margin: 1.5rem 0;
+      padding: 1rem;
+      border: 1px solid var(--border);
+      border-radius: 0.625rem;
+      background: var(--bg);
+      overflow-x: auto;
+      display: flex;
+      justify-content: center;
+    }
+
+    .mermaid-diagram svg {
+      max-width: 100%;
+      height: auto;
+    }
+
+    .callout {
+      margin: 1.25rem 0;
+      padding: 0.85rem 1rem;
+      border: 1px solid var(--border);
+      border-left: 3px solid var(--callout-accent, var(--link));
+      border-radius: 0.5rem;
+      background: var(--surface-subtle);
+    }
+
+    .callout > :last-child {
+      margin-bottom: 0;
+    }
+
+    .callout-title {
+      margin: 0 0 0.4rem;
+      font-size: 0.85rem;
+      font-weight: 600;
+      color: var(--callout-accent, var(--link));
+    }
+
+    .callout-note {
+      --callout-accent: #3b82f6;
+    }
+
+    .callout-tip {
+      --callout-accent: #22c55e;
+    }
+
+    .callout-important {
+      --callout-accent: #a855f7;
+    }
+
+    .callout-warning {
+      --callout-accent: #eab308;
+    }
+
+    .callout-caution {
+      --callout-accent: #ef4444;
+    }
+
     table {
       width: 100%;
       border-collapse: collapse;

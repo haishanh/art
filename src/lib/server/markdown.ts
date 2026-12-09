@@ -5,6 +5,7 @@ import remarkRehype from 'remark-rehype';
 import rehypeSanitize from 'rehype-sanitize';
 import rehypeStringify from 'rehype-stringify';
 import rehypeShikiFromHighlighter from '@shikijs/rehype/core';
+import { render as renderPele } from 'pele';
 import { createHighlighterCoreSync } from 'shiki/core';
 import { createJavaScriptRegexEngine } from 'shiki/engine/javascript';
 import githubDarkDefault from 'shiki/themes/github-dark-default.mjs';
@@ -52,6 +53,14 @@ const HEADING_DEPTHS: Record<string, number> = {
   h2: 2,
   h3: 3,
   h4: 4
+};
+
+const CALLOUT_LABELS: Record<string, string> = {
+  note: 'Note',
+  tip: 'Tip',
+  important: 'Important',
+  warning: 'Warning',
+  caution: 'Caution'
 };
 
 function extractText(node: HastNode): string {
@@ -111,6 +120,101 @@ function rehypeExtractToc(toc: TocItem[]) {
   };
 }
 
+function rehypeGithubCallouts() {
+  return () => (tree: HastNode) => {
+    function walk(node: HastNode) {
+      if (node.type === 'element' && node.tagName === 'blockquote' && node.children) {
+        const firstParagraph = node.children.find(
+          (child) => child.type === 'element' && child.tagName === 'p'
+        );
+        const firstText = firstParagraph?.children?.[0];
+        if (firstParagraph && firstText?.type === 'text' && firstText.value) {
+          const match = /^\[!(NOTE|TIP|IMPORTANT|WARNING|CAUTION)\](?:\r?\n|$)/i.exec(
+            firstText.value
+          );
+          if (match) {
+            const kind = match[1].toLowerCase();
+            const label = CALLOUT_LABELS[kind];
+            firstText.value = firstText.value.slice(match[0].length);
+
+            if (firstText.value.length === 0) {
+              firstParagraph.children?.shift();
+            }
+
+            const hasRemainingInFirst = (firstParagraph.children?.length ?? 0) > 0;
+            const bodyChildren = hasRemainingInFirst
+              ? node.children
+              : node.children.filter((c) => c !== firstParagraph);
+
+            node.tagName = 'div';
+            node.properties = { className: ['callout', `callout-${kind}`] };
+            node.children = [
+              {
+                type: 'element',
+                tagName: 'p',
+                properties: { className: ['callout-title'] },
+                children: [{ type: 'text', value: label }]
+              },
+              ...bodyChildren
+            ];
+          }
+        }
+      }
+
+      if (node.children) {
+        for (const child of node.children) {
+          walk(child);
+        }
+      }
+    }
+
+    walk(tree);
+  };
+}
+
+function rehypeMermaidPele() {
+  return () => (tree: HastNode) => {
+    function walk(node: HastNode) {
+      if (!node.children) return;
+
+      for (let i = 0; i < node.children.length; i++) {
+        const child = node.children[i];
+        if (child.type === 'element' && child.tagName === 'pre' && child.children?.length === 1) {
+          const codeNode = child.children[0];
+          const classNames = Array.isArray(codeNode.properties?.className)
+            ? (codeNode.properties.className as string[])
+            : [];
+          if (
+            codeNode.type === 'element' &&
+            codeNode.tagName === 'code' &&
+            classNames.includes('language-mermaid')
+          ) {
+            const source = extractText(codeNode).trim();
+            if (source) {
+              try {
+                const { svg } = renderPele(source);
+                node.children[i] = {
+                  type: 'element',
+                  tagName: 'div',
+                  properties: { className: ['mermaid-diagram'] },
+                  children: [{ type: 'raw', value: svg }]
+                };
+                continue;
+              } catch {
+                // Fall back to regular code block if Mermaid syntax is invalid
+              }
+            }
+          }
+        }
+
+        walk(child);
+      }
+    }
+
+    walk(tree);
+  };
+}
+
 const highlighter = createHighlighterCoreSync({
   themes: [githubLightDefault, githubDarkDefault],
   langs: [
@@ -144,6 +248,8 @@ export async function renderMarkdown(markdownContent: string): Promise<RenderedM
     .use(remarkGfm)
     .use(remarkRehype)
     .use(rehypeSanitize)
+    .use(rehypeGithubCallouts())
+    .use(rehypeMermaidPele())
     .use(rehypeExtractToc(toc))
     .use(rehypeShikiFromHighlighter, highlighter, {
       themes: {
@@ -152,7 +258,7 @@ export async function renderMarkdown(markdownContent: string): Promise<RenderedM
       },
       fallbackLanguage: 'text'
     })
-    .use(rehypeStringify)
+    .use(rehypeStringify, { allowDangerousHtml: true })
     .process(markdownContent);
 
   return {
