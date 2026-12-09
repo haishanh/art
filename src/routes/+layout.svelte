@@ -3,7 +3,6 @@
   import '@fontsource-variable/jetbrains-mono/index.css';
   import '#lib/styles/theme.css';
   import { Tooltip } from 'bits-ui';
-  import favicon from '#lib/assets/favicon.svg';
   import CommandPalette from '#lib/components/CommandPalette.svelte';
   import ThemeToggle from '#lib/components/ThemeToggle.svelte';
   import type { LayoutProps } from './$types';
@@ -12,7 +11,9 @@
 </script>
 
 <svelte:head>
-  <link rel="icon" href={favicon} />
+  <link rel="icon" type="image/png" sizes="192x192" href="https://haishan.me/favicon-192.png" />
+  <link rel="icon" type="image/png" sizes="512x512" href="https://haishan.me/favicon-512.png" />
+  <link rel="apple-touch-icon" href="https://haishan.me/favicon-192.png" />
 </svelte:head>
 
 <Tooltip.Provider delayDuration={200}>
