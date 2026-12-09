@@ -52,7 +52,7 @@
 		height: 2rem;
 		padding: 0;
 		border: 1px solid rgba(240, 246, 252, 0.15);
-		border-radius: 0.375rem;
+		border-radius: 9999px;
 		background: rgba(22, 27, 34, 0.85);
 		color: #8b949e;
 		cursor: pointer;
