@@ -90,7 +90,7 @@
 
 <style>
   .artifact-layout {
-    max-width: 760px;
+    max-width: 860px;
     margin: 0 auto;
     padding: 2.5rem 1.5rem 4rem;
     font-family: 'Allo', system-ui, sans-serif;
@@ -101,7 +101,7 @@
   .artifact-layout.has-toc {
     max-width: none;
     display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 760px) minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr) minmax(0, 860px) minmax(0, 1fr);
     column-gap: 2.5rem;
     align-items: start;
   }
@@ -148,9 +148,9 @@
     margin-top: 0.75rem;
   }
 
-  @media (max-width: 1280px) {
+  @media (max-width: 1380px) {
     .artifact-layout.has-toc {
-      max-width: 760px;
+      max-width: 860px;
       display: block;
     }
 
