@@ -1,0 +1,15 @@
+{
+	"$schema": "https://tidy.lukeed.com/2.2.1/schema.json",
+	"width": 100,
+	"indent": 2,
+	"tabs": false,
+	"eol": "lf",
+	"quote": "single",
+	"trailingComma": false,
+	"bracketSpacing": true,
+	"bracketSameLine": false,
+	"singleAttributePerLine": false,
+	"ignore": "prettier-ignore",
+	"embedded": true,
+	"tailwind": false
+}

@@ -14,6 +14,8 @@
 		"prepare": "svelte-kit sync || echo ''",
 		"check": "wrangler types --include-main-module=false --check && svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
 		"check:watch": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --watch",
+		"format": "tidy up src vite.config.ts playwright.config.ts",
+		"format:check": "tidy check src vite.config.ts playwright.config.ts",
 		"test:unit": "vitest",
 		"test": "npm run test:unit -- --run && npm run test:e2e",
 		"test:e2e": "playwright install && playwright test",
