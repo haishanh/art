@@ -5,6 +5,7 @@
 !.pi
 !.vscode
 !.dev.vars.example
+!.oxfmtrc.json
 !src/routes/.well-known
 
 node_modules
