@@ -1,16 +1,16 @@
 <script lang="ts">
-	import 'allo-font/allo.css';
-	import '@fontsource-variable/jetbrains-mono/index.css';
-	import '#lib/styles/theme.css';
-	import favicon from '#lib/assets/favicon.svg';
-	import ThemeToggle from '#lib/components/ThemeToggle.svelte';
-	import type { LayoutProps } from './$types';
+  import 'allo-font/allo.css';
+  import '@fontsource-variable/jetbrains-mono/index.css';
+  import '#lib/styles/theme.css';
+  import favicon from '#lib/assets/favicon.svg';
+  import ThemeToggle from '#lib/components/ThemeToggle.svelte';
+  import type { LayoutProps } from './$types';
 
-	let { data, children }: LayoutProps = $props();
+  let { data, children }: LayoutProps = $props();
 </script>
 
 <svelte:head>
-	<link rel="icon" href={favicon} />
+  <link rel="icon" href={favicon} />
 </svelte:head>
 
 <ThemeToggle initialTheme={data.theme} />

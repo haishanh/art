@@ -29,45 +29,45 @@ import typescript from 'shiki/langs/typescript.mjs';
 import yaml from 'shiki/langs/yaml.mjs';
 
 const highlighter = createHighlighterCoreSync({
-	themes: [githubLightDefault, githubDarkDefault],
-	langs: [
-		bash,
-		css,
-		diff,
-		go,
-		html,
-		javascript,
-		json,
-		jsonc,
-		jsx,
-		markdown,
-		python,
-		rust,
-		sql,
-		svelte,
-		toml,
-		tsx,
-		typescript,
-		yaml
-	],
-	engine: createJavaScriptRegexEngine({ forgiving: true })
+  themes: [githubLightDefault, githubDarkDefault],
+  langs: [
+    bash,
+    css,
+    diff,
+    go,
+    html,
+    javascript,
+    json,
+    jsonc,
+    jsx,
+    markdown,
+    python,
+    rust,
+    sql,
+    svelte,
+    toml,
+    tsx,
+    typescript,
+    yaml
+  ],
+  engine: createJavaScriptRegexEngine({ forgiving: true })
 });
 
 const processor = unified()
-	.use(remarkParse)
-	.use(remarkGfm)
-	.use(remarkRehype)
-	.use(rehypeSanitize)
-	.use(rehypeShikiFromHighlighter, highlighter, {
-		themes: {
-			light: 'github-light-default',
-			dark: 'github-dark-default'
-		},
-		fallbackLanguage: 'text'
-	})
-	.use(rehypeStringify);
+  .use(remarkParse)
+  .use(remarkGfm)
+  .use(remarkRehype)
+  .use(rehypeSanitize)
+  .use(rehypeShikiFromHighlighter, highlighter, {
+    themes: {
+      light: 'github-light-default',
+      dark: 'github-dark-default'
+    },
+    fallbackLanguage: 'text'
+  })
+  .use(rehypeStringify);
 
 export async function renderMarkdown(markdownContent: string): Promise<string> {
-	const file = await processor.process(markdownContent);
-	return String(file);
+  const file = await processor.process(markdownContent);
+  return String(file);
 }

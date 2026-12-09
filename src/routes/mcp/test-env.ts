@@ -3,92 +3,96 @@ import { resolve } from 'node:path';
 import { DatabaseSync, type SQLInputValue } from 'node:sqlite';
 
 interface StoredR2Object {
-	bytes: Uint8Array;
-	httpMetadata?: R2HTTPMetadata;
-	customMetadata?: Record<string, string>;
-	httpEtag: string;
+  bytes: Uint8Array;
+  httpMetadata?: R2HTTPMetadata;
+  customMetadata?: Record<string, string>;
+  httpEtag: string;
 }
 
-export function createTestEnv(): { db: D1Database; images: R2Bucket; store: Map<string, StoredR2Object> } {
-	const sqlite = new DatabaseSync(':memory:');
-	sqlite.exec('PRAGMA foreign_keys = ON;');
-	const migration = readFileSync(resolve(process.cwd(), 'migrations/0001_init.sql'), 'utf8');
-	sqlite.exec(migration);
+export function createTestEnv(): {
+  db: D1Database;
+  images: R2Bucket;
+  store: Map<string, StoredR2Object>;
+} {
+  const sqlite = new DatabaseSync(':memory:');
+  sqlite.exec('PRAGMA foreign_keys = ON;');
+  const migration = readFileSync(resolve(process.cwd(), 'migrations/0001_init.sql'), 'utf8');
+  sqlite.exec(migration);
 
-	const db = {
-		prepare(query: string) {
-			let bound: SQLInputValue[] = [];
-			const stmt = {
-				bind(...values: unknown[]) {
-					bound = values as SQLInputValue[];
-					return stmt;
-				},
-				async all<T = Record<string, unknown>>() {
-					const results = sqlite.prepare(query).all(...bound) as T[];
-					return { results, success: true, meta: {} };
-				},
-				async first<T = Record<string, unknown>>() {
-					const row = sqlite.prepare(query).get(...bound) as T | undefined;
-					return row ?? null;
-				},
-				async run() {
-					const info = sqlite.prepare(query).run(...bound);
-					return { success: true, meta: { changes: Number(info.changes) }, results: [] };
-				}
-			};
-			return stmt;
-		}
-	} as unknown as D1Database;
+  const db = {
+    prepare(query: string) {
+      let bound: SQLInputValue[] = [];
+      const stmt = {
+        bind(...values: unknown[]) {
+          bound = values as SQLInputValue[];
+          return stmt;
+        },
+        async all<T = Record<string, unknown>>() {
+          const results = sqlite.prepare(query).all(...bound) as T[];
+          return { results, success: true, meta: {} };
+        },
+        async first<T = Record<string, unknown>>() {
+          const row = sqlite.prepare(query).get(...bound) as T | undefined;
+          return row ?? null;
+        },
+        async run() {
+          const info = sqlite.prepare(query).run(...bound);
+          return { success: true, meta: { changes: Number(info.changes) }, results: [] };
+        }
+      };
+      return stmt;
+    }
+  } as unknown as D1Database;
 
-	const store = new Map<string, StoredR2Object>();
-	let etagCounter = 0;
+  const store = new Map<string, StoredR2Object>();
+  let etagCounter = 0;
 
-	const images = {
-		async put(key: string, value: ArrayBuffer | Uint8Array | string, options?: R2PutOptions) {
-			const bytes =
-				typeof value === 'string'
-					? new TextEncoder().encode(value)
-					: value instanceof Uint8Array
-						? value
-						: new Uint8Array(value);
-			const httpEtag = `"etag-${++etagCounter}"`;
-			store.set(key, {
-				bytes,
-				httpMetadata: options?.httpMetadata as R2HTTPMetadata | undefined,
-				customMetadata: options?.customMetadata,
-				httpEtag
-			});
-			return { key, httpEtag };
-		},
-		async get(key: string) {
-			const entry = store.get(key);
-			if (!entry) return null;
-			return {
-				key,
-				size: entry.bytes.byteLength,
-				httpEtag: entry.httpEtag,
-				httpMetadata: entry.httpMetadata,
-				customMetadata: entry.customMetadata,
-				body: new ReadableStream({
-					start(controller) {
-						controller.enqueue(entry.bytes);
-						controller.close();
-					}
-				}),
-				writeHttpMetadata(headers: Headers) {
-					if (entry.httpMetadata?.contentType) {
-						headers.set('content-type', entry.httpMetadata.contentType);
-					}
-				}
-			};
-		},
-		async delete(key: string | string[]) {
-			const keys = Array.isArray(key) ? key : [key];
-			for (const k of keys) {
-				store.delete(k);
-			}
-		}
-	} as unknown as R2Bucket;
+  const images = {
+    async put(key: string, value: ArrayBuffer | Uint8Array | string, options?: R2PutOptions) {
+      const bytes =
+        typeof value === 'string'
+          ? new TextEncoder().encode(value)
+          : value instanceof Uint8Array
+            ? value
+            : new Uint8Array(value);
+      const httpEtag = `"etag-${++etagCounter}"`;
+      store.set(key, {
+        bytes,
+        httpMetadata: options?.httpMetadata as R2HTTPMetadata | undefined,
+        customMetadata: options?.customMetadata,
+        httpEtag
+      });
+      return { key, httpEtag };
+    },
+    async get(key: string) {
+      const entry = store.get(key);
+      if (!entry) return null;
+      return {
+        key,
+        size: entry.bytes.byteLength,
+        httpEtag: entry.httpEtag,
+        httpMetadata: entry.httpMetadata,
+        customMetadata: entry.customMetadata,
+        body: new ReadableStream({
+          start(controller) {
+            controller.enqueue(entry.bytes);
+            controller.close();
+          }
+        }),
+        writeHttpMetadata(headers: Headers) {
+          if (entry.httpMetadata?.contentType) {
+            headers.set('content-type', entry.httpMetadata.contentType);
+          }
+        }
+      };
+    },
+    async delete(key: string | string[]) {
+      const keys = Array.isArray(key) ? key : [key];
+      for (const k of keys) {
+        store.delete(k);
+      }
+    }
+  } as unknown as R2Bucket;
 
-	return { db, images, store };
+  return { db, images, store };
 }
