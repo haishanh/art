@@ -613,3 +613,45 @@ export async function cleanupOrphanImages(
     orphans
   };
 }
+
+export function isValidImageKey(key: string | undefined): key is string {
+  return Boolean(key && !key.includes('/') && !key.includes('..'));
+}
+
+export async function serveR2Image(
+  images: R2Bucket,
+  key: string,
+  request: Request,
+  cacheControl: string
+): Promise<Response> {
+  if (!isValidImageKey(key)) {
+    return new Response('Invalid image key', { status: 400 });
+  }
+
+  const object = await images.get(key);
+  if (!object) {
+    return new Response('Image not found', { status: 404 });
+  }
+
+  const ifNoneMatch = request.headers.get('if-none-match');
+  if (ifNoneMatch && ifNoneMatch === object.httpEtag) {
+    return new Response(null, {
+      status: 304,
+      headers: {
+        etag: object.httpEtag,
+        'cache-control': cacheControl
+      }
+    });
+  }
+
+  const headers = new Headers();
+  object.writeHttpMetadata(headers);
+  if (!headers.has('content-type')) {
+    headers.set('content-type', 'application/octet-stream');
+  }
+  headers.set('etag', object.httpEtag);
+  headers.set('cache-control', cacheControl);
+  headers.set('x-content-type-options', 'nosniff');
+
+  return new Response(object.body, { headers });
+}
