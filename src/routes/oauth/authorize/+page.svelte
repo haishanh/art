@@ -1,0 +1,156 @@
+<script lang="ts">
+  import type { PageProps } from './$types';
+
+  let { data }: PageProps = $props();
+</script>
+
+<svelte:head>
+  <title>Authorize {data.clientName}</title>
+</svelte:head>
+
+<main class="auth-shell">
+  <section class="auth-card">
+    <h1>Authorize {data.clientName}</h1>
+    <p class="subtitle">
+      <strong>{data.clientName}</strong> is requesting access to your markdown artifacts MCP server.
+    </p>
+
+    <div class="meta">
+      <div>
+        <span class="label">Redirect URI</span>
+        <code>{data.params.redirect_uri}</code>
+      </div>
+      {#if data.scopes.length > 0}
+        <div>
+          <span class="label">Permissions</span>
+          <ul class="scopes">
+            {#each data.scopes as scope (scope)}
+              <li><code>{scope}</code></li>
+            {/each}
+          </ul>
+        </div>
+      {/if}
+    </div>
+
+    <form method="POST" class="actions">
+      <input type="hidden" name="response_type" value="code" />
+      <input type="hidden" name="client_id" value={data.params.client_id} />
+      <input type="hidden" name="redirect_uri" value={data.params.redirect_uri} />
+      <input type="hidden" name="code_challenge" value={data.params.code_challenge} />
+      <input type="hidden" name="code_challenge_method" value={data.params.code_challenge_method} />
+      <input type="hidden" name="state" value={data.params.state} />
+      <input type="hidden" name="scope" value={data.params.scope} />
+      <input type="hidden" name="resource" value={data.params.resource} />
+
+      <button type="submit" name="decision" value="approve" class="primary-btn">Approve</button>
+      <button type="submit" name="decision" value="deny" class="secondary-btn">Deny</button>
+    </form>
+  </section>
+</main>
+
+<style>
+  .auth-shell {
+    min-height: 100vh;
+    display: grid;
+    place-items: center;
+    padding: 1.5rem;
+  }
+
+  .auth-card {
+    width: 100%;
+    max-width: 440px;
+    padding: 2rem;
+    border: 1px solid var(--border);
+    border-radius: 0.75rem;
+    background: var(--surface-subtle);
+  }
+
+  h1 {
+    margin: 0 0 0.5rem;
+    font-size: 1.4rem;
+    line-height: 1.3;
+  }
+
+  .subtitle {
+    margin: 0 0 1.25rem;
+    font-size: 0.9rem;
+    color: var(--text-muted);
+    line-height: 1.5;
+  }
+
+  .meta {
+    display: grid;
+    gap: 0.9rem;
+    margin-bottom: 1.5rem;
+    padding: 0.9rem 1rem;
+    border: 1px solid var(--border);
+    border-radius: 0.5rem;
+    background: var(--bg);
+    font-size: 0.85rem;
+  }
+
+  .label {
+    display: block;
+    margin-bottom: 0.25rem;
+    font-size: 0.75rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--text-muted);
+  }
+
+  .meta code {
+    word-break: break-all;
+    font-size: 0.82rem;
+  }
+
+  .scopes {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+
+  .scopes li {
+    padding: 0.15rem 0.5rem;
+    border-radius: 9999px;
+    background: var(--surface);
+  }
+
+  .actions {
+    display: flex;
+    gap: 0.75rem;
+  }
+
+  .primary-btn,
+  .secondary-btn {
+    flex: 1;
+    padding: 0.65rem 1rem;
+    border-radius: 0.5rem;
+    font: inherit;
+    font-weight: 500;
+    cursor: pointer;
+  }
+
+  .primary-btn {
+    border: 1px solid transparent;
+    background: var(--text);
+    color: var(--bg);
+  }
+
+  .primary-btn:hover {
+    opacity: 0.9;
+  }
+
+  .secondary-btn {
+    border: 1px solid var(--border);
+    background: var(--bg);
+    color: var(--text);
+  }
+
+  .secondary-btn:hover {
+    background: var(--surface);
+  }
+</style>
