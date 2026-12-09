@@ -32,7 +32,7 @@
   }
 </script>
 
-<Tooltip label={labels[theme]} side="left">
+<Tooltip label={labels[theme]} side="right">
   {#snippet trigger({ props })}
     <button
       {...props}
@@ -55,8 +55,8 @@
 <style>
   .theme-toggle {
     position: fixed;
-    top: 1rem;
-    right: 1rem;
+    bottom: 1rem;
+    left: 1rem;
     z-index: 50;
     display: inline-flex;
     align-items: center;

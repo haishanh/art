@@ -303,7 +303,7 @@
   }
 
   .artifact-layout.has-toc .toc-sidebar {
-    grid-column: 1;
+    grid-column: 3;
     grid-row: 2;
     justify-self: stretch;
     width: 100%;
@@ -312,10 +312,11 @@
     min-height: calc(100vh - 5rem);
     max-height: calc(100vh - 5rem);
     overflow-y: auto;
-    padding-right: 0.75rem;
+    padding-left: 0.75rem;
   }
 
   .artifact-layout.has-toc .toc-sidebar > :global(.toc) {
+    margin-left: auto;
     max-width: 240px;
     opacity: 0.35;
     transition: opacity 200ms ease;
