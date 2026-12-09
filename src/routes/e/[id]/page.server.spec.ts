@@ -53,8 +53,12 @@ describe('/e/[id] page server load', () => {
     expect(result.artifact.id).toBe('hello-doc');
     expect(result.artifact.title).toBe('Hello Doc');
     expect(result.artifact.tags).toEqual(['guide']);
-    expect(result.html).toContain('<h2 id="overview">Overview</h2>');
-    expect(result.html).toContain('<h3 id="details">Details</h3>');
+    expect(result.html).toContain(
+      '<h2 id="overview">Overview<a href="#overview" class="heading-anchor" aria-label="Link to Overview">#</a></h2>'
+    );
+    expect(result.html).toContain(
+      '<h3 id="details">Details<a href="#details" class="heading-anchor" aria-label="Link to Details">#</a></h3>'
+    );
     expect(result.toc).toEqual([
       { id: 'overview', text: 'Overview', depth: 2 },
       { id: 'details', text: 'Details', depth: 3 }

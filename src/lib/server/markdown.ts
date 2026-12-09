@@ -85,6 +85,17 @@ function rehypeExtractToc(toc: TocItem[]) {
 
           node.properties ??= {};
           node.properties.id = id;
+          node.children ??= [];
+          node.children.push({
+            type: 'element',
+            tagName: 'a',
+            properties: {
+              href: `#${id}`,
+              className: ['heading-anchor'],
+              ariaLabel: `Link to ${text}`
+            },
+            children: [{ type: 'text', value: '#' }]
+          });
           toc.push({ id, text, depth: HEADING_DEPTHS[node.tagName] });
         }
       }

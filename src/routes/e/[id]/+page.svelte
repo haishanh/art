@@ -253,6 +253,33 @@
       scroll-margin-top: 2rem;
     }
 
+    h1 .heading-anchor,
+    h2 .heading-anchor,
+    h3 .heading-anchor,
+    h4 .heading-anchor {
+      margin-left: 0.4em;
+      color: var(--text-muted);
+      text-decoration: none;
+      font-weight: 400;
+      opacity: 0;
+      transition:
+        opacity 120ms ease,
+        color 120ms ease;
+    }
+
+    h1:hover .heading-anchor,
+    h2:hover .heading-anchor,
+    h3:hover .heading-anchor,
+    h4:hover .heading-anchor {
+      opacity: 0.65;
+    }
+
+    .heading-anchor:hover,
+    .heading-anchor:focus-visible {
+      opacity: 1 !important;
+      color: var(--link);
+    }
+
     h2 {
       padding-bottom: 0.3em;
       border-bottom: 1px solid var(--border-subtle);
