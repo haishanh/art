@@ -8,6 +8,7 @@ import rehypeShikiFromHighlighter from '@shikijs/rehype/core';
 import { createHighlighterCoreSync } from 'shiki/core';
 import { createJavaScriptRegexEngine } from 'shiki/engine/javascript';
 import githubDarkDefault from 'shiki/themes/github-dark-default.mjs';
+import githubLightDefault from 'shiki/themes/github-light-default.mjs';
 import bash from 'shiki/langs/bash.mjs';
 import css from 'shiki/langs/css.mjs';
 import diff from 'shiki/langs/diff.mjs';
@@ -28,7 +29,7 @@ import typescript from 'shiki/langs/typescript.mjs';
 import yaml from 'shiki/langs/yaml.mjs';
 
 const highlighter = createHighlighterCoreSync({
-	themes: [githubDarkDefault],
+	themes: [githubLightDefault, githubDarkDefault],
 	langs: [
 		bash,
 		css,
@@ -58,7 +59,10 @@ const processor = unified()
 	.use(remarkRehype)
 	.use(rehypeSanitize)
 	.use(rehypeShikiFromHighlighter, highlighter, {
-		theme: 'github-dark-default',
+		themes: {
+			light: 'github-light-default',
+			dark: 'github-dark-default'
+		},
 		fallbackLanguage: 'text'
 	})
 	.use(rehypeStringify);

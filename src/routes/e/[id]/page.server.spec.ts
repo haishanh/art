@@ -54,7 +54,8 @@ describe('/e/[id] page server load', () => {
 		expect(result.html).toContain('<h2>Overview</h2>');
 		expect(result.html).toContain('<img src="/images/test.png" alt="diagram">');
 		expect(result.html).toContain('<table>');
-		expect(result.html).toContain('class="shiki github-dark-default"');
+		expect(result.html).toContain('class="shiki shiki-themes github-light-default github-dark-default"');
+		expect(result.html).toContain('--shiki-dark:');
 		expect(result.html).toContain('plain fallback');
 		expect(result.html).not.toContain('<script>');
 		expect(result.html).not.toContain('javascript:');

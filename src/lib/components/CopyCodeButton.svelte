@@ -51,12 +51,12 @@
 		width: 2rem;
 		height: 2rem;
 		padding: 0;
-		border: 1px solid rgba(240, 246, 252, 0.15);
+		border: 1px solid var(--copy-border);
 		border-radius: 9999px;
-		background: rgba(22, 27, 34, 0.85);
-		color: #8b949e;
+		background: var(--copy-bg);
+		color: var(--copy-text);
 		cursor: pointer;
-		opacity: 0.8;
+		opacity: 0.85;
 		transition:
 			opacity 120ms ease,
 			color 120ms ease,
@@ -67,14 +67,14 @@
 	.copy-code-btn:hover,
 	.copy-code-btn:focus-visible {
 		opacity: 1;
-		color: #f0f6fc;
-		border-color: rgba(240, 246, 252, 0.3);
-		background: rgba(33, 38, 45, 0.95);
+		color: var(--copy-text-hover);
+		border-color: var(--copy-border-hover);
+		background: var(--copy-bg-hover);
 	}
 
 	.copy-code-btn.copied {
 		opacity: 1;
-		color: #3fb950;
-		border-color: rgba(63, 185, 80, 0.45);
+		color: var(--copy-success);
+		border-color: var(--copy-success-border);
 	}
 </style>
