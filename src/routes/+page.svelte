@@ -1,8 +1,17 @@
 <script lang="ts">
+  import { goto } from '$app/navigation';
   import { Search, X } from '@lucide/svelte';
   import type { PageProps } from './$types';
 
   let { data }: PageProps = $props();
+  let query = $derived(data.query);
+
+  function clearSearch() {
+    query = '';
+    if (data.query) {
+      goto('/');
+    }
+  }
 
   function formatDate(iso: string): string {
     return new Date(iso).toLocaleDateString('en-US', {
@@ -42,15 +51,21 @@
     <input
       type="search"
       name="q"
-      value={data.query}
+      bind:value={query}
       placeholder="Search artifacts…"
       aria-label="Search artifacts"
       class="search-input"
     />
-    {#if data.query}
-      <a href="/" class="clear-btn" aria-label="Clear search" title="Clear search">
+    {#if query}
+      <button
+        type="button"
+        class="clear-btn"
+        aria-label="Clear search"
+        title="Clear search"
+        onclick={clearSearch}
+      >
         <X size={15} strokeWidth={2} aria-hidden="true" />
-      </a>
+      </button>
     {/if}
   </form>
 
@@ -188,9 +203,12 @@
     justify-content: center;
     width: 1.75rem;
     height: 1.75rem;
+    padding: 0;
+    border: 0;
     border-radius: 9999px;
+    background: transparent;
     color: var(--text-muted);
-    text-decoration: none;
+    cursor: pointer;
     transition:
       color 120ms ease,
       background-color 120ms ease;
