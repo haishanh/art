@@ -2,7 +2,7 @@
 
 - **Language**: TypeScript
 - **Package Manager**: pnpm
-- **Add-ons**: vitest, playwright, enhanced-img, devtools, sveltekit-adapter, mdsvex, ai-tools, experimental
+- **Add-ons**: vitest, playwright, devtools, sveltekit-adapter, ai-tools, experimental
 - **UI Primitives**: `bits-ui` (headless Svelte 5 components)
 
 ## UI Components (Bits UI)
