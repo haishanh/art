@@ -177,12 +177,12 @@ describe('auth & OAuth 2.1', () => {
     );
 
     // 2. Unauthenticated page -> 303 redirect to /login?next=...
-    await expect(
-      handle({
-        event: makeEvent('https://art.hs.workers.dev/e/doc-1'),
-        resolve
-      })
-    ).rejects.toMatchObject({ status: 303, location: '/login?next=%2Fe%2Fdoc-1' });
+    const pageUnauth = await handle({
+      event: makeEvent('https://art.hs.workers.dev/e/doc-1'),
+      resolve
+    });
+    expect(pageUnauth.status).toBe(303);
+    expect(pageUnauth.headers.get('location')).toBe('/login?next=%2Fe%2Fdoc-1');
 
     // 3. Unauthenticated /images -> 401
     const imgUnauth = await handle({

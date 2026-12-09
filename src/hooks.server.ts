@@ -1,4 +1,3 @@
-import { redirect } from '@sveltejs/kit';
 import type { Handle } from '@sveltejs/kit/hooks';
 import {
   SESSION_COOKIE_NAME,
@@ -77,7 +76,10 @@ export const handle: Handle = async ({ event, resolve }) => {
     }
   } else if (!isPublicPath(pathname) && !hasSession) {
     const next = encodeURIComponent(pathname + url.search);
-    redirect(303, `/login?next=${next}`);
+    return new Response(null, {
+      status: 303,
+      headers: { location: `/login?next=${next}` }
+    });
   }
 
   return resolve(event, {
