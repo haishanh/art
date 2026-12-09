@@ -51,9 +51,9 @@
     width: 2rem;
     height: 2rem;
     padding: 0;
-    border: 1px solid var(--copy-border);
+    border: 1px solid transparent;
     border-radius: 9999px;
-    background: var(--copy-bg);
+    background: transparent;
     color: var(--copy-text);
     cursor: pointer;
     opacity: 0.85;
