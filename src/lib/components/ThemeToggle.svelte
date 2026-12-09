@@ -1,5 +1,6 @@
 <script lang="ts">
   import { Monitor, Moon, Sun } from '@lucide/svelte';
+  import Tooltip from './Tooltip.svelte';
 
   type ThemePreference = 'system' | 'light' | 'dark';
 
@@ -31,21 +32,25 @@
   }
 </script>
 
-<button
-  type="button"
-  class="theme-toggle"
-  aria-label={labels[theme]}
-  title={labels[theme]}
-  onclick={cycleTheme}
->
-  {#if theme === 'light'}
-    <Sun size={16} strokeWidth={2} aria-hidden="true" />
-  {:else if theme === 'dark'}
-    <Moon size={16} strokeWidth={2} aria-hidden="true" />
-  {:else}
-    <Monitor size={16} strokeWidth={2} aria-hidden="true" />
-  {/if}
-</button>
+<Tooltip label={labels[theme]} side="left">
+  {#snippet trigger({ props })}
+    <button
+      {...props}
+      type="button"
+      class="theme-toggle"
+      aria-label={labels[theme]}
+      onclick={cycleTheme}
+    >
+      {#if theme === 'light'}
+        <Sun size={16} strokeWidth={2} aria-hidden="true" />
+      {:else if theme === 'dark'}
+        <Moon size={16} strokeWidth={2} aria-hidden="true" />
+      {:else}
+        <Monitor size={16} strokeWidth={2} aria-hidden="true" />
+      {/if}
+    </button>
+  {/snippet}
+</Tooltip>
 
 <style>
   .theme-toggle {

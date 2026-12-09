@@ -1,10 +1,11 @@
 <script lang="ts">
   import 'katex/dist/katex.min.css';
-  import { mount, unmount } from 'svelte';
+  import { getAllContexts, mount, unmount } from 'svelte';
   import type { Attachment } from 'svelte/attachments';
   import CopyCodeButton from './CopyCodeButton.svelte';
 
   let { html }: { html: string } = $props();
+  const context = getAllContexts();
 
   function enhanceCodeBlocks(content: string): Attachment<HTMLElement> {
     void content;
@@ -19,6 +20,7 @@
 
         const instance = mount(CopyCodeButton, {
           target: wrapper,
+          context,
           props: {
             getCode: () => pre.querySelector('code')?.textContent ?? pre.textContent ?? ''
           }

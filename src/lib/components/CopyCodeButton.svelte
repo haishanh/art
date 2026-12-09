@@ -1,5 +1,6 @@
 <script lang="ts">
   import { Check, Copy } from '@lucide/svelte';
+  import Tooltip from './Tooltip.svelte';
 
   interface Props {
     getCode: () => string;
@@ -26,19 +27,23 @@
   }
 </script>
 
-<button
-  type="button"
-  class={['copy-code-btn', copied && 'copied']}
-  aria-label={copied ? 'Copied' : 'Copy code'}
-  title={copied ? 'Copied' : 'Copy code'}
-  onclick={copyCode}
->
-  {#if copied}
-    <Check size={15} strokeWidth={2.2} aria-hidden="true" />
-  {:else}
-    <Copy size={15} strokeWidth={2} aria-hidden="true" />
-  {/if}
-</button>
+<Tooltip label={copied ? 'Copied!' : 'Copy code'}>
+  {#snippet trigger({ props })}
+    <button
+      {...props}
+      type="button"
+      class={['copy-code-btn', copied && 'copied']}
+      aria-label={copied ? 'Copied' : 'Copy code'}
+      onclick={copyCode}
+    >
+      {#if copied}
+        <Check size={15} strokeWidth={2.2} aria-hidden="true" />
+      {:else}
+        <Copy size={15} strokeWidth={2} aria-hidden="true" />
+      {/if}
+    </button>
+  {/snippet}
+</Tooltip>
 
 <style>
   .copy-code-btn {
