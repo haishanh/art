@@ -5,6 +5,7 @@
 !.pi
 !.vscode
 !.dev.vars.example
+!src/routes/.well-known
 
 node_modules
 /build
