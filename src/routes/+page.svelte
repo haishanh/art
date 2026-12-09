@@ -1,6 +1,15 @@
 <script lang="ts">
   import { goto } from '$app/navigation';
-  import { ChevronLeft, ChevronRight, Search, X } from '@lucide/svelte';
+  import {
+    ChevronLeft,
+    ChevronRight,
+    Image,
+    LogOut,
+    Plus,
+    Search,
+    Settings,
+    X
+  } from '@lucide/svelte';
   import LocalTime from '#lib/components/LocalTime.svelte';
   import type { PageProps } from './$types';
 
@@ -78,32 +87,41 @@
   <title>{data.query ? `Search: ${data.query} · Artifacts` : 'Artifacts'}</title>
 </svelte:head>
 
-<main class="home">
-  <header class="home-header">
-    <div>
-      <h1>Artifacts</h1>
-      <p class="count">
-        {#if data.query || data.tag}
-          {data.total}
-          {data.total === 1 ? 'result' : 'results'}
-          {#if data.query}for “{data.query}”{/if}
-          {#if data.tag}in #{data.tag}{/if}
-        {:else}
-          {data.total}
-          {data.total === 1 ? 'document' : 'documents'}
-        {/if}
-      </p>
-    </div>
-    <div class="header-actions">
-      <a href="/new" class="header-btn primary">New</a>
-      <a href="/images" class="header-btn">Images</a>
-      <a href="/settings" class="header-btn">Settings</a>
-      <form method="POST" action="/logout">
-        <button type="submit" class="header-btn">Sign out</button>
-      </form>
-    </div>
-  </header>
+<header class="page-header">
+  <a href="/" class="brand">
+    <img
+      src="https://haishan.me/favicon-192.png"
+      alt=""
+      width="26"
+      height="26"
+      class="brand-icon"
+    />
+    <span>Artifacts</span>
+  </a>
 
+  <nav class="header-nav" aria-label="Primary">
+    <a href="/new" class="nav-item">
+      <Plus size={15} strokeWidth={2} aria-hidden="true" />
+      <span>New</span>
+    </a>
+    <a href="/images" class="nav-item">
+      <Image size={15} strokeWidth={1.85} aria-hidden="true" />
+      <span>Images</span>
+    </a>
+    <a href="/settings" class="nav-item">
+      <Settings size={15} strokeWidth={1.85} aria-hidden="true" />
+      <span>Settings</span>
+    </a>
+    <form method="POST" action="/logout" class="logout-form">
+      <button type="submit" class="nav-item">
+        <LogOut size={15} strokeWidth={1.85} aria-hidden="true" />
+        <span>Sign out</span>
+      </button>
+    </form>
+  </nav>
+</header>
+
+<main class="home">
   <form method="GET" action="/" class="search-form" role="search">
     {#if data.tag}
       <input type="hidden" name="tag" value={data.tag} />
@@ -133,16 +151,27 @@
     {/if}
   </form>
 
-  {#if data.tag}
-    <div class="active-filter">
+  <div class="list-meta">
+    <p class="count">
+      {#if data.query || data.tag}
+        {data.total}
+        {data.total === 1 ? 'result' : 'results'}
+        {#if data.query}for “{data.query}”{/if}
+        {#if data.tag}in #{data.tag}{/if}
+      {:else}
+        {data.total}
+        {data.total === 1 ? 'document' : 'documents'}
+      {/if}
+    </p>
+    {#if data.tag}
       <span class="filter-chip">
         <span>#{data.tag}</span>
         <a href={clearTagHref} class="filter-clear" aria-label="Clear tag filter" title="Clear tag">
           <X size={13} strokeWidth={2.2} aria-hidden="true" />
         </a>
       </span>
-    </div>
-  {/if}
+    {/if}
+  </div>
 
   {#if data.artifacts.length === 0}
     {#if data.query || data.tag}
@@ -220,78 +249,94 @@
 </main>
 
 <style>
+  .page-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 1.15rem 2rem;
+  }
+
+  .brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.6rem;
+    color: var(--text);
+    font-size: 0.975rem;
+    font-weight: 600;
+    letter-spacing: -0.015em;
+    text-decoration: none;
+  }
+
+  .brand-icon {
+    display: block;
+    border-radius: 0.35rem;
+  }
+
+  .header-nav {
+    display: inline-flex;
+    align-items: center;
+    gap: 1.25rem;
+  }
+
+  .logout-form {
+    display: inline-flex;
+    margin: 0;
+  }
+
+  .nav-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.38rem;
+    padding: 0.25rem 0;
+    border: 0;
+    background: transparent;
+    color: var(--text-muted);
+    font: inherit;
+    font-size: 0.875rem;
+    text-decoration: none;
+    cursor: pointer;
+    transition: color 120ms ease;
+  }
+
+  .nav-item:hover,
+  .nav-item:focus-visible {
+    color: var(--text);
+  }
+
   .home {
     max-width: 860px;
     margin: 0 auto;
-    padding: 2.5rem 1.5rem 4rem;
+    padding: 1.25rem 1.5rem 4rem;
   }
 
-  .home-header {
+  .list-meta {
     display: flex;
-    align-items: flex-end;
+    align-items: center;
     justify-content: space-between;
-    gap: 1rem;
-    margin-bottom: 1.5rem;
-    padding-bottom: 1.25rem;
-    border-bottom: 1px solid var(--border);
-  }
-
-  h1 {
-    margin: 0;
-    font-size: 2rem;
-    line-height: 1.2;
-    letter-spacing: -0.02em;
+    gap: 0.75rem;
+    flex-wrap: wrap;
+    margin-bottom: 1rem;
   }
 
   .count {
-    margin: 0.35rem 0 0;
-    font-size: 0.875rem;
+    margin: 0;
+    font-size: 0.85rem;
     color: var(--text-muted);
   }
 
-  .header-actions {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.5rem;
-  }
+  @media (max-width: 640px) {
+    .page-header {
+      padding: 1rem 1.25rem;
+    }
 
-  .header-btn {
-    display: inline-flex;
-    align-items: center;
-    padding: 0.4rem 0.8rem;
-    border: 1px solid var(--border);
-    border-radius: 9999px;
-    background: var(--bg);
-    color: var(--text-muted);
-    font: inherit;
-    font-size: 0.825rem;
-    text-decoration: none;
-    cursor: pointer;
-    transition:
-      color 120ms ease,
-      border-color 120ms ease,
-      background-color 120ms ease;
-  }
+    .header-nav {
+      gap: 0.85rem;
+    }
 
-  .header-btn:hover,
-  .header-btn:focus-visible {
-    color: var(--text);
-    border-color: var(--border-quote);
-    background: var(--surface);
-  }
-
-  .header-btn.primary {
-    border-color: transparent;
-    background: var(--text);
-    color: var(--bg);
-    font-weight: 500;
-  }
-
-  .header-btn.primary:hover,
-  .header-btn.primary:focus-visible {
-    opacity: 0.9;
-    color: var(--bg);
-    background: var(--text);
+    .nav-item span {
+      display: none;
+    }
   }
 
   .search-form {
@@ -362,12 +407,6 @@
   .clear-btn:focus-visible {
     color: var(--text);
     background: var(--surface);
-  }
-
-  .active-filter {
-    display: flex;
-    align-items: center;
-    margin-bottom: 1.25rem;
   }
 
   .filter-chip {
