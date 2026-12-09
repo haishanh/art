@@ -17,4 +17,5 @@ export const GET: RequestHandler = ({ url }) => {
   });
 };
 
-export const OPTIONS: RequestHandler = () => new Response(null, { status: 204, headers: corsHeaders });
+export const OPTIONS: RequestHandler = () =>
+  new Response(null, { status: 204, headers: corsHeaders });
