@@ -57,7 +57,7 @@
 		"@modelcontextprotocol/sdk": "^1.32.2",
 		"@shikijs/rehype": "^4.6.1",
 		"bits-ui": "^2.24.0",
-		"katex": "^0.19.1",
+		"katex": "^0.16.47",
 		"pele": "^1.13.0",
 		"rehype-katex": "^7.0.1",
 		"rehype-sanitize": "^6.0.0",
