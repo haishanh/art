@@ -2,14 +2,6 @@
 
 A personal, single-owner markdown artifact store and Streamable HTTP **MCP server** built with SvelteKit and deployed on Cloudflare Workers (D1 + private R2).
 
-## Features
-
-- **Markdown viewer (`/e/[id]`):** SSR GFM, Shiki dual-theme syntax highlighting, Pele SSR Mermaid diagrams, KaTeX math, GitHub callouts, sticky TOC, and one-click copy/download `.md`.
-- **Search & navigation:** Bilingual English + Chinese FTS5 search, tag filtering, `/` to search, and `Cmd/Ctrl+K` quick switcher.
-- **Web editor & images:** Create/edit artifacts with `Cmd+V` paste and drag-and-drop R2 image upload, plus an `/images` gallery with orphan cleanup.
-- **Public snapshot shares (`/s/[token]`):** Immutable fixed-version share links with optional expiry, instant revocation, and allowlisted image access.
-- **Auth & MCP (`/mcp`):** Single-owner password login (with D1 rate limiting), OAuth 2.1 (PKCE `S256`, DCR/CIMD, opaque rotating tokens), and `/settings` token/session/share management.
-
 ## Local Development
 
 1. Install dependencies and configure a local password:
