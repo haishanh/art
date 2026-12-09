@@ -127,8 +127,6 @@
 
   .artifact-header {
     margin-bottom: 2rem;
-    padding-bottom: 1.25rem;
-    border-bottom: 1px solid var(--border);
   }
 
   .artifact-header :global(h1) {
