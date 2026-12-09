@@ -68,6 +68,7 @@
       </p>
     </div>
     <div class="header-actions">
+      <a href="/new" class="header-btn primary">New</a>
       <a href="/settings" class="header-btn">Settings</a>
       <form method="POST" action="/logout">
         <button type="submit" class="header-btn">Sign out</button>
@@ -218,6 +219,20 @@
     color: var(--text);
     border-color: var(--border-quote);
     background: var(--surface);
+  }
+
+  .header-btn.primary {
+    border-color: transparent;
+    background: var(--text);
+    color: var(--bg);
+    font-weight: 500;
+  }
+
+  .header-btn.primary:hover,
+  .header-btn.primary:focus-visible {
+    opacity: 0.9;
+    color: var(--bg);
+    background: var(--text);
   }
 
   .search-form {
