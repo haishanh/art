@@ -42,8 +42,7 @@
 		max-width: 760px;
 		margin: 0 auto;
 		padding: 2.5rem 1.5rem 4rem;
-		font-family:
-			-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+		font-family: 'Allo', system-ui, sans-serif;
 		color: #18181b;
 		line-height: 1.7;
 	}

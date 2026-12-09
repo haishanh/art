@@ -1,4 +1,5 @@
 <script lang="ts">
+	import 'allo-font/allo.css';
 	import favicon from '#lib/assets/favicon.svg';
 	import type { LayoutProps } from './$types';
 
@@ -10,3 +11,9 @@
 </svelte:head>
 
 {@render children()}
+
+<style>
+	:global(body) {
+		font-family: 'Allo', system-ui, sans-serif;
+	}
+</style>
