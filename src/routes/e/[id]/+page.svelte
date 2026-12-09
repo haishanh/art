@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { ArrowLeft } from '@lucide/svelte';
   import { mount, unmount } from 'svelte';
   import type { Attachment } from 'svelte/attachments';
   import CopyCodeButton from '#lib/components/CopyCodeButton.svelte';
@@ -56,13 +57,19 @@
 
 <article class={['artifact-layout', data.toc.length > 0 && 'has-toc']}>
   <header class="artifact-header">
+    <a href="/" class="back-link">
+      <ArrowLeft size={14} strokeWidth={2} aria-hidden="true" />
+      <span>Artifacts</span>
+    </a>
     <h1>{data.artifact.title}</h1>
     <div class="artifact-meta">
       <time datetime={data.artifact.updated_at}>Updated {updatedLabel} UTC</time>
       {#if data.artifact.tags.length > 0}
         <ul class="tags" aria-label="Tags">
           {#each data.artifact.tags as tag (tag)}
-            <li class="tag">{tag}</li>
+            <li>
+              <a href="/?tag={encodeURIComponent(tag)}" class="tag">{tag}</a>
+            </li>
           {/each}
         </ul>
       {/if}
@@ -163,6 +170,22 @@
     }
   }
 
+  .back-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    margin-bottom: 0.85rem;
+    font-size: 0.85rem;
+    color: var(--text-muted);
+    text-decoration: none;
+    transition: color 120ms ease;
+  }
+
+  .back-link:hover,
+  .back-link:focus-visible {
+    color: var(--text);
+  }
+
   .artifact-header {
     margin-bottom: 2rem;
     padding-bottom: 1.25rem;
@@ -195,12 +218,23 @@
   }
 
   .tag {
+    display: inline-block;
     padding: 0.15rem 0.55rem;
     border-radius: 9999px;
     background: var(--surface);
     color: var(--tag-text);
     font-size: 0.75rem;
     font-weight: 500;
+    text-decoration: none;
+    transition:
+      color 120ms ease,
+      background-color 120ms ease;
+  }
+
+  .tag:hover,
+  .tag:focus-visible {
+    background: var(--border);
+    color: var(--text);
   }
 
   .markdown-body :global {

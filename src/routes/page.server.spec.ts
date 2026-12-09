@@ -45,6 +45,15 @@ describe('/ home page server load', () => {
     if (!filtered) throw new Error('Expected filtered load result');
 
     expect(filtered.query).toBe('Second');
+    expect(filtered.tag).toBe('');
     expect(filtered.artifacts.map((a: { id: string }) => a.id)).toEqual(['second-doc']);
+
+    const byTag = await load({
+      url: new URL('http://localhost/?tag=intro')
+    } as unknown as Parameters<typeof load>[0]);
+    if (!byTag) throw new Error('Expected tag-filtered load result');
+
+    expect(byTag.tag).toBe('intro');
+    expect(byTag.artifacts.map((a: { id: string }) => a.id)).toEqual(['first-doc']);
   });
 });

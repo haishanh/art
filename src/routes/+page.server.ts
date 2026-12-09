@@ -10,9 +10,11 @@ export const load: PageServerLoad = async ({ url }) => {
   }
 
   const query = url.searchParams.get('q')?.trim() ?? '';
+  const tag = url.searchParams.get('tag')?.trim() ?? '';
   const artifacts = await listArtifacts(db, {
     query: query || undefined,
+    tag: tag || undefined,
     limit: 200
   });
-  return { artifacts, query };
+  return { artifacts, query, tag };
 };

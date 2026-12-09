@@ -6,10 +6,12 @@
   let { data }: PageProps = $props();
   let query = $derived(data.query);
 
+  let clearTagHref = $derived(data.query ? `/?q=${encodeURIComponent(data.query)}` : '/');
+
   function clearSearch() {
     query = '';
     if (data.query) {
-      goto('/');
+      goto(data.tag ? `/?tag=${encodeURIComponent(data.tag)}` : '/');
     }
   }
 
@@ -30,9 +32,11 @@
     <div>
       <h1>Artifacts</h1>
       <p class="count">
-        {#if data.query}
+        {#if data.query || data.tag}
           {data.artifacts.length}
-          {data.artifacts.length === 1 ? 'result' : 'results'} for “{data.query}”
+          {data.artifacts.length === 1 ? 'result' : 'results'}
+          {#if data.query}for “{data.query}”{/if}
+          {#if data.tag}in #{data.tag}{/if}
         {:else}
           {data.artifacts.length}
           {data.artifacts.length === 1 ? 'document' : 'documents'}
@@ -45,6 +49,9 @@
   </header>
 
   <form method="GET" action="/" class="search-form" role="search">
+    {#if data.tag}
+      <input type="hidden" name="tag" value={data.tag} />
+    {/if}
     <span class="search-icon" aria-hidden="true">
       <Search size={16} strokeWidth={2} />
     </span>
@@ -69,9 +76,20 @@
     {/if}
   </form>
 
+  {#if data.tag}
+    <div class="active-filter">
+      <span class="filter-chip">
+        <span>#{data.tag}</span>
+        <a href={clearTagHref} class="filter-clear" aria-label="Clear tag filter" title="Clear tag">
+          <X size={13} strokeWidth={2.2} aria-hidden="true" />
+        </a>
+      </span>
+    </div>
+  {/if}
+
   {#if data.artifacts.length === 0}
-    {#if data.query}
-      <p class="empty">No artifacts matched “{data.query}”.</p>
+    {#if data.query || data.tag}
+      <p class="empty">No artifacts matched your filter.</p>
     {:else}
       <p class="empty">No artifacts yet. Create one via the MCP server at <code>/mcp</code>.</p>
     {/if}
@@ -79,19 +97,24 @@
     <ul class="artifact-list">
       {#each data.artifacts as artifact (artifact.id)}
         <li class="artifact-item">
-          <a href="/e/{encodeURIComponent(artifact.id)}" class="artifact-link">
-            <span class="artifact-title">{artifact.title}</span>
-            <span class="artifact-meta">
-              <time datetime={artifact.updated_at}>{formatDate(artifact.updated_at)}</time>
-              {#if artifact.tags.length > 0}
-                <span class="tags">
-                  {#each artifact.tags as tag (tag)}
-                    <span class="tag">{tag}</span>
-                  {/each}
-                </span>
-              {/if}
-            </span>
+          <a href="/e/{encodeURIComponent(artifact.id)}" class="artifact-title-link">
+            {artifact.title}
           </a>
+          <div class="artifact-meta">
+            <time datetime={artifact.updated_at}>{formatDate(artifact.updated_at)}</time>
+            {#if artifact.tags.length > 0}
+              <span class="tags">
+                {#each artifact.tags as tag (tag)}
+                  <a
+                    href="/?tag={encodeURIComponent(tag)}"
+                    class={['tag', data.tag === tag && 'active']}
+                  >
+                    {tag}
+                  </a>
+                {/each}
+              </span>
+            {/if}
+          </div>
         </li>
       {/each}
     </ul>
@@ -154,7 +177,7 @@
     position: relative;
     display: flex;
     align-items: center;
-    margin-bottom: 1.5rem;
+    margin-bottom: 1.25rem;
   }
 
   .search-icon {
@@ -220,6 +243,42 @@
     background: var(--surface);
   }
 
+  .active-filter {
+    display: flex;
+    align-items: center;
+    margin-bottom: 1.25rem;
+  }
+
+  .filter-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 0.2rem 0.45rem 0.2rem 0.7rem;
+    border: 1px solid var(--border);
+    border-radius: 9999px;
+    background: var(--surface);
+    color: var(--text);
+    font-size: 0.8rem;
+    font-weight: 500;
+  }
+
+  .filter-clear {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.2rem;
+    height: 1.2rem;
+    border-radius: 9999px;
+    color: var(--text-muted);
+    text-decoration: none;
+  }
+
+  .filter-clear:hover,
+  .filter-clear:focus-visible {
+    color: var(--text);
+    background: var(--border);
+  }
+
   .empty {
     color: var(--text-muted);
     font-size: 0.95rem;
@@ -240,7 +299,8 @@
     gap: 0.5rem;
   }
 
-  .artifact-link {
+  .artifact-item {
+    position: relative;
     display: flex;
     flex-direction: column;
     gap: 0.4rem;
@@ -248,23 +308,28 @@
     border: 1px solid var(--border);
     border-radius: 0.625rem;
     background: var(--bg);
-    color: inherit;
-    text-decoration: none;
     transition:
       border-color 120ms ease,
       background-color 120ms ease;
   }
 
-  .artifact-link:hover,
-  .artifact-link:focus-visible {
+  .artifact-item:hover {
     border-color: var(--border-quote);
     background: var(--surface-subtle);
   }
 
-  .artifact-title {
+  .artifact-title-link {
     font-size: 1.05rem;
     font-weight: 500;
     line-height: 1.35;
+    color: inherit;
+    text-decoration: none;
+  }
+
+  .artifact-title-link::after {
+    content: '';
+    position: absolute;
+    inset: 0;
   }
 
   .artifact-meta {
@@ -277,6 +342,8 @@
   }
 
   .tags {
+    position: relative;
+    z-index: 1;
     display: inline-flex;
     flex-wrap: wrap;
     gap: 0.35rem;
@@ -289,5 +356,16 @@
     color: var(--tag-text);
     font-size: 0.725rem;
     font-weight: 500;
+    text-decoration: none;
+    transition:
+      color 120ms ease,
+      background-color 120ms ease;
+  }
+
+  .tag:hover,
+  .tag:focus-visible,
+  .tag.active {
+    background: var(--border);
+    color: var(--text);
   }
 </style>
