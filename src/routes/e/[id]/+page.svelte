@@ -100,19 +100,25 @@
   }
 
   .artifact-layout.has-toc {
-    max-width: 1080px;
+    max-width: none;
     display: grid;
-    grid-template-columns: 220px minmax(0, 760px);
-    gap: 3rem;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 760px) minmax(0, 1fr);
+    column-gap: 2.5rem;
     align-items: start;
-    justify-content: center;
   }
 
   .toc-sidebar {
+    grid-column: 1;
+    justify-self: end;
+    width: 220px;
     position: sticky;
     top: 2.5rem;
     max-height: calc(100vh - 5rem);
     overflow-y: auto;
+  }
+
+  .artifact-layout.has-toc .artifact-page {
+    grid-column: 2;
   }
 
   .toc-mobile {
@@ -139,7 +145,7 @@
     display: none;
   }
 
-  @media (max-width: 1040px) {
+  @media (max-width: 1280px) {
     .artifact-layout.has-toc {
       max-width: 760px;
       display: block;
