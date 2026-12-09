@@ -72,10 +72,11 @@ export default defineConfig({
     ]
   },
   devtools: { apply: 'serve', clientAuth: true },
-  ssr: {
-    noExternal: ['@lucide/svelte'],
-    optimizeDeps: {
-      exclude: ['@lucide/svelte']
+  environments: {
+    ssr: {
+      optimizeDeps: {
+        exclude: ['@lucide/svelte', '@sveltejs/kit', 'svelte']
+      }
     }
   }
 });
