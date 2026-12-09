@@ -13,6 +13,7 @@ import {
   updateArtifact,
   uploadImage
 } from './artifacts.ts';
+import { createArtifactShare, listShares, revokeShare } from './shares.ts';
 
 export interface McpServerContext {
   db: D1Database;
@@ -299,6 +300,66 @@ export function createMcpServer({ db, images, origin }: McpServerContext): McpSe
     async ({ dry_run }) => {
       const result = await cleanupOrphanImages(db, images, origin, { dryRun: dry_run ?? true });
       return jsonResult(result);
+    }
+  );
+
+  server.registerTool(
+    'create_share',
+    {
+      title: 'Create Public Share Snapshot',
+      description:
+        'Create an immutable public snapshot share link (/s/<token>) for an artifact. Future edits to the artifact do not alter the snapshot.',
+      inputSchema: {
+        artifact_id: z.string().min(1).describe('Artifact ID to snapshot and share'),
+        expires_in_days: z
+          .number()
+          .positive()
+          .optional()
+          .describe('Optional number of days until the share link expires')
+      }
+    },
+    async ({ artifact_id, expires_in_days }) => {
+      try {
+        const share = await createArtifactShare(db, artifact_id, origin, {
+          expiresInDays: expires_in_days
+        });
+        return jsonResult(share);
+      } catch (err) {
+        return errorResult(err instanceof Error ? err.message : 'Failed to create share.');
+      }
+    }
+  );
+
+  server.registerTool(
+    'list_shares',
+    {
+      title: 'List Public Shares',
+      description: 'List active public snapshot shares, optionally filtered by artifact_id.',
+      inputSchema: {
+        artifact_id: z.string().optional().describe('Optional artifact ID to filter shares')
+      }
+    },
+    async ({ artifact_id }) => {
+      const shares = await listShares(db, origin, { artifactId: artifact_id });
+      return jsonResult({ shares, count: shares.length });
+    }
+  );
+
+  server.registerTool(
+    'revoke_share',
+    {
+      title: 'Revoke Public Share',
+      description: 'Revoke an active public snapshot share link immediately.',
+      inputSchema: {
+        token: z.string().min(1).describe('Share token to revoke')
+      }
+    },
+    async ({ token }) => {
+      const revoked = await revokeShare(db, token);
+      if (!revoked) {
+        return errorResult(`Share "${token}" not found or already revoked.`);
+      }
+      return jsonResult({ token, revoked: true });
     }
   );
 

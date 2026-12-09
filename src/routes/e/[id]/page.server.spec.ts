@@ -57,7 +57,8 @@ describe('/e/[id] page server load', () => {
     });
 
     const result = await load({
-      params: { id: 'hello-doc' }
+      params: { id: 'hello-doc' },
+      url: new URL('http://localhost:5173/e/hello-doc')
     } as unknown as Parameters<typeof load>[0]);
 
     if (!result) {
@@ -102,7 +103,8 @@ describe('/e/[id] page server load', () => {
 
     await expect(
       load({
-        params: { id: 'does-not-exist' }
+        params: { id: 'does-not-exist' },
+        url: new URL('http://localhost:5173/e/does-not-exist')
       } as unknown as Parameters<typeof load>[0])
     ).rejects.toMatchObject({ status: 404 });
   });

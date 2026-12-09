@@ -26,7 +26,9 @@
       <span>Artifacts</span>
     </a>
     <h1>Settings</h1>
-    <p class="subtitle">Manage connected MCP OAuth clients and active browser sessions.</p>
+    <p class="subtitle">
+      Manage connected MCP OAuth clients, browser sessions, and public snapshot shares.
+    </p>
   </header>
 
   <section class="section">
@@ -108,6 +110,43 @@
               <button type="submit" class="revoke-btn">
                 {session.is_current ? 'Sign out' : 'Revoke'}
               </button>
+            </form>
+          </li>
+        {/each}
+      </ul>
+    {/if}
+  </section>
+
+  <section class="section">
+    <div class="section-header">
+      <h2>Public Snapshot Shares</h2>
+      <span class="badge">{data.shares.length}</span>
+    </div>
+
+    {#if data.shares.length === 0}
+      <p class="empty">No active public shares.</p>
+    {:else}
+      <ul class="item-list">
+        {#each data.shares as share (share.token)}
+          <li class="item">
+            <div class="item-info">
+              <div class="item-title">
+                <a href={share.path} target="_blank" rel="noopener noreferrer" class="share-link">
+                  {share.title}
+                </a>
+                <code class="id-chip">{share.token.slice(0, 8)}</code>
+              </div>
+              <div class="item-meta">
+                <span>Captured {formatDateTime(share.created_at)} UTC</span>
+                {#if share.expires_at}
+                  <span>·</span>
+                  <span>Expires {formatDateTime(share.expires_at)} UTC</span>
+                {/if}
+              </div>
+            </div>
+            <form method="POST" action="?/revokeShare">
+              <input type="hidden" name="token" value={share.token} />
+              <button type="submit" class="revoke-btn">Revoke</button>
             </form>
           </li>
         {/each}
@@ -229,6 +268,17 @@
     gap: 0.5rem;
     font-size: 0.975rem;
     font-weight: 500;
+  }
+
+  .share-link {
+    color: var(--text);
+    text-decoration: none;
+  }
+
+  .share-link:hover,
+  .share-link:focus-visible {
+    color: var(--link);
+    text-decoration: underline;
   }
 
   .id-chip {

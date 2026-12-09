@@ -1,10 +1,11 @@
-import { error } from '@sveltejs/kit';
+import { error, fail } from '@sveltejs/kit';
 import { getEnv } from '#lib/server/cf-env.ts';
 import { getArtifact } from '#lib/server/artifacts.ts';
 import { renderMarkdown } from '#lib/server/markdown.ts';
-import type { PageServerLoad } from './$types';
+import { createArtifactShare, listShares, revokeShare } from '#lib/server/shares.ts';
+import type { Actions, PageServerLoad } from './$types';
 
-export const load: PageServerLoad = async ({ params }) => {
+export const load: PageServerLoad = async ({ params, url }) => {
   const db = getEnv().DB;
   if (!db) {
     error(500, 'Missing Cloudflare D1 binding (DB).');
@@ -15,7 +16,10 @@ export const load: PageServerLoad = async ({ params }) => {
     error(404, `Artifact "${params.id}" not found.`);
   }
 
-  const { html, toc } = await renderMarkdown(artifact.content);
+  const [{ html, toc }, shares] = await Promise.all([
+    renderMarkdown(artifact.content),
+    listShares(db, url.origin, { artifactId: artifact.id })
+  ]);
 
   return {
     artifact: {
@@ -26,6 +30,44 @@ export const load: PageServerLoad = async ({ params }) => {
       updated_at: artifact.updated_at
     },
     html,
-    toc
+    toc,
+    shares
   };
+};
+
+export const actions: Actions = {
+  createShare: async ({ params, request, url }) => {
+    const db = getEnv().DB;
+    if (!db) {
+      return fail(500, { shareError: 'Missing Cloudflare D1 binding (DB).' });
+    }
+
+    const formData = await request.formData();
+    const rawDays = String(formData.get('expires_in_days') ?? '').trim();
+    const expiresInDays = rawDays ? Number(rawDays) : undefined;
+
+    try {
+      const share = await createArtifactShare(db, params.id, url.origin, { expiresInDays });
+      return { createdShare: share };
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'Failed to create share snapshot.';
+      return fail(400, { shareError: message });
+    }
+  },
+
+  revokeShare: async ({ request }) => {
+    const db = getEnv().DB;
+    if (!db) {
+      return fail(500, { shareError: 'Missing Cloudflare D1 binding (DB).' });
+    }
+
+    const formData = await request.formData();
+    const token = String(formData.get('token') ?? '').trim();
+    if (!token) {
+      return fail(400, { shareError: 'Missing share token.' });
+    }
+
+    await revokeShare(db, token);
+    return { revokedToken: token };
+  }
 };

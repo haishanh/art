@@ -1,13 +1,15 @@
 <script lang="ts">
-  import 'katex/dist/katex.min.css';
-  import { ArrowLeft } from '@lucide/svelte';
-  import { mount, unmount } from 'svelte';
-  import type { Attachment } from 'svelte/attachments';
-  import CopyCodeButton from '#lib/components/CopyCodeButton.svelte';
+  import { ArrowLeft, Check, Copy, Share2 } from '@lucide/svelte';
+  import MarkdownBody from '#lib/components/MarkdownBody.svelte';
   import TableOfContents from '#lib/components/TableOfContents.svelte';
   import type { PageProps } from './$types';
 
-  let { data }: PageProps = $props();
+  let { data, form }: PageProps = $props();
+
+  let shareOpen = $derived(
+    Boolean(form && ('createdShare' in form || 'revokedToken' in form || 'shareError' in form))
+  );
+  let copiedToken = $state<string | null>(null);
 
   let updatedLabel = $derived(
     new Date(data.artifact.updated_at).toLocaleString('en-US', {
@@ -17,39 +19,24 @@
     })
   );
 
-  function enhanceCodeBlocks(html: string): Attachment<HTMLElement> {
-    void html;
-    return (container) => {
-      const cleanups: Array<() => void> = [];
+  function formatDateTime(iso: string): string {
+    return new Date(iso).toLocaleString('en-US', {
+      dateStyle: 'medium',
+      timeStyle: 'short',
+      timeZone: 'UTC'
+    });
+  }
 
-      for (const pre of container.querySelectorAll('pre')) {
-        const wrapper = document.createElement('div');
-        wrapper.className = 'code-block';
-        pre.parentNode?.insertBefore(wrapper, pre);
-        wrapper.appendChild(pre);
-
-        const instance = mount(CopyCodeButton, {
-          target: wrapper,
-          props: {
-            getCode: () => pre.querySelector('code')?.textContent ?? pre.textContent ?? ''
-          }
-        });
-
-        cleanups.push(() => {
-          unmount(instance);
-          if (wrapper.parentNode) {
-            wrapper.parentNode.insertBefore(pre, wrapper);
-            wrapper.remove();
-          }
-        });
-      }
-
-      return () => {
-        for (const cleanup of cleanups) {
-          cleanup();
-        }
-      };
-    };
+  async function copyShareUrl(token: string, url: string) {
+    try {
+      await navigator.clipboard.writeText(url);
+      copiedToken = token;
+      setTimeout(() => {
+        if (copiedToken === token) copiedToken = null;
+      }, 2000);
+    } catch {
+      // Clipboard API unavailable
+    }
   }
 </script>
 
@@ -64,8 +51,88 @@
         <ArrowLeft size={14} strokeWidth={2} aria-hidden="true" />
         <span>Artifacts</span>
       </a>
-      <a href="/e/{encodeURIComponent(data.artifact.id)}/edit" class="edit-link">Edit</a>
+      <div class="header-actions">
+        <button
+          type="button"
+          class="action-link"
+          aria-expanded={shareOpen}
+          onclick={() => (shareOpen = !shareOpen)}
+        >
+          <Share2 size={14} strokeWidth={2} aria-hidden="true" />
+          <span>
+            Share{#if data.shares.length > 0}
+              ({data.shares.length}){/if}
+          </span>
+        </button>
+        <a href="/e/{encodeURIComponent(data.artifact.id)}/edit" class="action-link">Edit</a>
+      </div>
     </div>
+
+    {#if shareOpen}
+      <section class="share-panel" aria-label="Public snapshot shares">
+        <div class="share-panel-head">
+          <div>
+            <h2>Share a fixed snapshot</h2>
+            <p class="share-desc">
+              Creates a public read-only link frozen at this version. Future edits won't appear in
+              the snapshot.
+            </p>
+          </div>
+          <form method="POST" action="?/createShare" class="share-create-form">
+            <select name="expires_in_days" aria-label="Expiration">
+              <option value="">No expiry</option>
+              <option value="7">7 days</option>
+              <option value="30">30 days</option>
+            </select>
+            <button type="submit" class="share-create-btn">Create snapshot link</button>
+          </form>
+        </div>
+
+        {#if form && 'shareError' in form && form.shareError}
+          <p class="share-error" role="alert">{form.shareError}</p>
+        {/if}
+
+        {#if data.shares.length > 0}
+          <ul class="share-list">
+            {#each data.shares as share (share.token)}
+              <li class="share-item">
+                <div class="share-item-info">
+                  <a href={share.path} target="_blank" rel="noopener noreferrer" class="share-url">
+                    {share.url}
+                  </a>
+                  <span class="share-meta">
+                    Captured {formatDateTime(share.created_at)} UTC
+                    {#if share.expires_at}
+                      · Expires {formatDateTime(share.expires_at)} UTC
+                    {/if}
+                  </span>
+                </div>
+                <div class="share-item-actions">
+                  <button
+                    type="button"
+                    class="share-btn"
+                    onclick={() => copyShareUrl(share.token, share.url)}
+                  >
+                    {#if copiedToken === share.token}
+                      <Check size={13} strokeWidth={2.2} aria-hidden="true" />
+                      <span>Copied</span>
+                    {:else}
+                      <Copy size={13} strokeWidth={2} aria-hidden="true" />
+                      <span>Copy</span>
+                    {/if}
+                  </button>
+                  <form method="POST" action="?/revokeShare">
+                    <input type="hidden" name="token" value={share.token} />
+                    <button type="submit" class="share-revoke-btn">Revoke</button>
+                  </form>
+                </div>
+              </li>
+            {/each}
+          </ul>
+        {/if}
+      </section>
+    {/if}
+
     <h1>{data.artifact.title}</h1>
     <div class="artifact-meta">
       <time datetime={data.artifact.updated_at}>Updated {updatedLabel} UTC</time>
@@ -94,9 +161,8 @@
     </details>
   {/if}
 
-  <div class="markdown-body" {@attach enhanceCodeBlocks(data.html)}>
-    <!-- eslint-disable-next-line svelte/no-at-html-tags -->
-    {@html data.html}
+  <div class="artifact-body">
+    <MarkdownBody html={data.html} />
   </div>
 </article>
 
@@ -123,18 +189,20 @@
     grid-row: 1;
   }
 
-  .toc-sidebar {
+  .artifact-layout.has-toc .toc-sidebar {
     grid-column: 1;
     grid-row: 2;
     justify-self: start;
-    width: 220px;
+    width: 100%;
+    max-width: 240px;
     position: sticky;
     top: 2.5rem;
     max-height: calc(100vh - 5rem);
     overflow-y: auto;
+    padding-right: 0.75rem;
   }
 
-  .artifact-layout.has-toc .markdown-body {
+  .artifact-layout.has-toc .artifact-body {
     grid-column: 2;
     grid-row: 2;
     min-width: 0;
@@ -142,7 +210,7 @@
 
   .toc-mobile {
     display: none;
-    margin-bottom: 1.75rem;
+    margin-bottom: 1.5rem;
     padding: 0.75rem 1rem;
     border: 1px solid var(--border);
     border-radius: 0.5rem;
@@ -151,8 +219,8 @@
 
   .toc-mobile summary {
     cursor: pointer;
-    font-size: 0.85rem;
-    font-weight: 600;
+    font-size: 0.875rem;
+    font-weight: 500;
     color: var(--text);
   }
 
@@ -160,10 +228,10 @@
     margin-top: 0.75rem;
   }
 
-  @media (max-width: 1380px) {
+  @media (max-width: 1200px) {
     .artifact-layout.has-toc {
-      max-width: 860px;
       display: block;
+      max-width: 860px;
     }
 
     .toc-sidebar {
@@ -183,22 +251,176 @@
     margin-bottom: 0.85rem;
   }
 
+  .header-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 1rem;
+  }
+
   .back-link,
-  .edit-link {
+  .action-link {
     display: inline-flex;
     align-items: center;
     gap: 0.35rem;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    font: inherit;
     font-size: 0.85rem;
     color: var(--text-muted);
     text-decoration: none;
+    cursor: pointer;
     transition: color 120ms ease;
   }
 
   .back-link:hover,
   .back-link:focus-visible,
-  .edit-link:hover,
-  .edit-link:focus-visible {
+  .action-link:hover,
+  .action-link:focus-visible {
     color: var(--text);
+  }
+
+  .share-panel {
+    margin-bottom: 1.25rem;
+    padding: 1rem 1.1rem;
+    border: 1px solid var(--border);
+    border-radius: 0.625rem;
+    background: var(--surface-subtle);
+  }
+
+  .share-panel-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.85rem;
+  }
+
+  .share-panel h2 {
+    margin: 0;
+    font-size: 0.95rem;
+    font-weight: 600;
+  }
+
+  .share-desc {
+    margin: 0.2rem 0 0;
+    font-size: 0.8rem;
+    color: var(--text-muted);
+  }
+
+  .share-create-form {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  .share-create-form select {
+    padding: 0.38rem 0.6rem;
+    border: 1px solid var(--border);
+    border-radius: 9999px;
+    background: var(--bg);
+    color: var(--text);
+    font: inherit;
+    font-size: 0.8rem;
+  }
+
+  .share-create-btn {
+    padding: 0.4rem 0.85rem;
+    border: 1px solid transparent;
+    border-radius: 9999px;
+    background: var(--text);
+    color: var(--bg);
+    font: inherit;
+    font-size: 0.8rem;
+    font-weight: 500;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+
+  .share-create-btn:hover {
+    opacity: 0.9;
+  }
+
+  .share-error {
+    margin: 0.75rem 0 0;
+    color: #ef4444;
+    font-size: 0.82rem;
+  }
+
+  .share-list {
+    list-style: none;
+    margin: 0.9rem 0 0;
+    padding: 0.85rem 0 0;
+    border-top: 1px solid var(--border);
+    display: grid;
+    gap: 0.6rem;
+  }
+
+  .share-item {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+  }
+
+  .share-item-info {
+    display: grid;
+    gap: 0.15rem;
+    min-width: 0;
+  }
+
+  .share-url {
+    font-family:
+      'JetBrains Mono Variable', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 0.78rem;
+    color: var(--link);
+    text-decoration: none;
+    overflow-wrap: anywhere;
+  }
+
+  .share-url:hover {
+    text-decoration: underline;
+  }
+
+  .share-meta {
+    font-size: 0.75rem;
+    color: var(--text-muted);
+  }
+
+  .share-item-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+  }
+
+  .share-btn,
+  .share-revoke-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    padding: 0.3rem 0.65rem;
+    border: 1px solid var(--border);
+    border-radius: 9999px;
+    background: var(--bg);
+    color: var(--text-muted);
+    font: inherit;
+    font-size: 0.76rem;
+    cursor: pointer;
+    white-space: nowrap;
+    transition:
+      color 120ms ease,
+      border-color 120ms ease;
+  }
+
+  .share-btn:hover {
+    color: var(--text);
+    border-color: var(--border-quote);
+  }
+
+  .share-revoke-btn:hover {
+    color: #ef4444;
+    border-color: rgba(239, 68, 68, 0.45);
   }
 
   .artifact-header {
@@ -250,214 +472,5 @@
   .tag:focus-visible {
     background: var(--border);
     color: var(--text);
-  }
-
-  .markdown-body :global {
-    :first-child {
-      margin-top: 0;
-    }
-
-    h1,
-    h2,
-    h3,
-    h4 {
-      margin-top: 1.8em;
-      margin-bottom: 0.6em;
-      line-height: 1.3;
-      letter-spacing: -0.015em;
-      scroll-margin-top: 2rem;
-    }
-
-    h1 .heading-anchor,
-    h2 .heading-anchor,
-    h3 .heading-anchor,
-    h4 .heading-anchor {
-      margin-left: 0.4em;
-      color: var(--text-muted);
-      text-decoration: none;
-      font-weight: 400;
-      opacity: 0;
-      transition:
-        opacity 120ms ease,
-        color 120ms ease;
-    }
-
-    h1:hover .heading-anchor,
-    h2:hover .heading-anchor,
-    h3:hover .heading-anchor,
-    h4:hover .heading-anchor {
-      opacity: 0.65;
-    }
-
-    .heading-anchor:hover,
-    .heading-anchor:focus-visible {
-      opacity: 1 !important;
-      color: var(--link);
-    }
-
-    h2 {
-      padding-bottom: 0.3em;
-      border-bottom: 1px solid var(--border-subtle);
-    }
-
-    p,
-    ul,
-    ol,
-    blockquote,
-    pre,
-    table {
-      margin: 1em 0;
-    }
-
-    li + li {
-      margin-top: 0.5em;
-    }
-
-    li > ul,
-    li > ol {
-      margin: 0.4em 0;
-    }
-
-    a {
-      color: var(--link);
-      text-decoration: underline;
-      text-underline-offset: 2px;
-    }
-
-    img {
-      max-width: 100%;
-      height: auto;
-      border-radius: 0.5rem;
-      display: block;
-      margin: 1.25rem 0;
-    }
-
-    code {
-      font-family:
-        'JetBrains Mono Variable', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-      font-size: 0.9em;
-      background: var(--code-bg);
-      padding: 0.15em 0.35em;
-      border-radius: 0.25rem;
-    }
-
-    .code-block {
-      position: relative;
-      margin: 1em 0;
-    }
-
-    .code-block pre {
-      margin: 0;
-      padding-right: 3.25rem;
-    }
-
-    pre {
-      background: var(--pre-bg);
-      color: var(--pre-text);
-      border: 1px solid var(--pre-border);
-      padding: 1rem 1.25rem;
-      border-radius: 0.5rem;
-      overflow-x: auto;
-      line-height: 1.55;
-    }
-
-    pre code {
-      background: transparent;
-      padding: 0;
-      font-size: 0.875rem;
-    }
-
-    blockquote {
-      margin-left: 0;
-      padding: 0.25rem 1rem;
-      border-left: 3px solid var(--border-quote);
-      color: var(--text-blockquote);
-    }
-
-    .mermaid-diagram {
-      margin: 1.5rem 0;
-      padding: 1rem;
-      border: 1px solid var(--border);
-      border-radius: 0.625rem;
-      background: var(--bg);
-      overflow-x: auto;
-      display: flex;
-      justify-content: center;
-    }
-
-    .mermaid-diagram svg {
-      max-width: 100%;
-      height: auto;
-    }
-
-    .katex-display {
-      overflow-x: auto;
-      overflow-y: hidden;
-      padding: 0.4rem 0;
-    }
-
-    .callout {
-      margin: 1.25rem 0;
-      padding: 0.85rem 1rem;
-      border: 1px solid var(--border);
-      border-left: 3px solid var(--callout-accent, var(--link));
-      border-radius: 0.5rem;
-      background: var(--surface-subtle);
-    }
-
-    .callout > :last-child {
-      margin-bottom: 0;
-    }
-
-    .callout-title {
-      margin: 0 0 0.4rem;
-      font-size: 0.85rem;
-      font-weight: 600;
-      color: var(--callout-accent, var(--link));
-    }
-
-    .callout-note {
-      --callout-accent: #3b82f6;
-    }
-
-    .callout-tip {
-      --callout-accent: #22c55e;
-    }
-
-    .callout-important {
-      --callout-accent: #a855f7;
-    }
-
-    .callout-warning {
-      --callout-accent: #eab308;
-    }
-
-    .callout-caution {
-      --callout-accent: #ef4444;
-    }
-
-    table {
-      width: 100%;
-      border-collapse: collapse;
-      font-size: 0.925rem;
-    }
-
-    th,
-    td {
-      border: 1px solid var(--border);
-      padding: 0.5rem 0.75rem;
-      text-align: left;
-    }
-
-    th {
-      background: var(--surface-subtle);
-      font-weight: 600;
-    }
-
-    hr {
-      border: 0;
-      border-top: 1px solid var(--border);
-      margin: 2rem 0;
-    }
   }
 </style>
