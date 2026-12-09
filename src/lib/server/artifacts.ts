@@ -113,35 +113,74 @@ function decodeBase64(base64: string): Uint8Array {
   return bytes;
 }
 
+function buildArtifactFilter(options: { query?: string; tag?: string }): {
+  isFts: boolean;
+  fromClause: string;
+  whereClause: string;
+  params: unknown[];
+} {
+  const trimmedQuery = options.query?.trim();
+  const trimmedTag = options.tag?.trim();
+  const ftsQuery = trimmedQuery ? buildFtsQuery(trimmedQuery) : null;
+
+  if (ftsQuery) {
+    const conditions = ['artifacts_fts MATCH ?'];
+    const params: unknown[] = [ftsQuery];
+
+    if (trimmedTag) {
+      conditions.push('EXISTS (SELECT 1 FROM json_each(a.tags) WHERE value = ?)');
+      params.push(trimmedTag);
+    }
+
+    return {
+      isFts: true,
+      fromClause: 'artifacts_fts JOIN artifacts a ON a.id = artifacts_fts.artifact_id',
+      whereClause: `WHERE ${conditions.join(' AND ')}`,
+      params
+    };
+  }
+
+  const conditions: string[] = [];
+  const params: unknown[] = [];
+
+  if (trimmedQuery) {
+    const pattern = `%${trimmedQuery}%`;
+    conditions.push('(a.title LIKE ? OR a.content LIKE ?)');
+    params.push(pattern, pattern);
+  }
+
+  if (trimmedTag) {
+    conditions.push('EXISTS (SELECT 1 FROM json_each(a.tags) WHERE value = ?)');
+    params.push(trimmedTag);
+  }
+
+  return {
+    isFts: false,
+    fromClause: 'artifacts a',
+    whereClause: conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '',
+    params
+  };
+}
+
 export async function listArtifacts(
   db: D1Database,
   options: { query?: string; tag?: string; limit?: number; offset?: number } = {}
 ): Promise<ArtifactSummary[]> {
   const limit = Math.min(Math.max(options.limit ?? 50, 1), 200);
   const offset = Math.max(options.offset ?? 0, 0);
+  const filter = buildArtifactFilter(options);
 
-  const ftsQuery = options.query?.trim() ? buildFtsQuery(options.query) : null;
-
-  if (ftsQuery) {
-    const conditions = ['artifacts_fts MATCH ?'];
-    const params: unknown[] = [ftsQuery];
-
-    if (options.tag?.trim()) {
-      conditions.push('EXISTS (SELECT 1 FROM json_each(a.tags) WHERE value = ?)');
-      params.push(options.tag.trim());
-    }
-
+  if (filter.isFts) {
     const sql = `SELECT a.id, a.title, a.tags, a.created_at, a.updated_at,
         snippet(artifacts_fts, 2, ?, ?, '…', 20) AS snippet
-      FROM artifacts_fts
-      JOIN artifacts a ON a.id = artifacts_fts.artifact_id
-      WHERE ${conditions.join(' AND ')}
+      FROM ${filter.fromClause}
+      ${filter.whereClause}
       ORDER BY bm25(artifacts_fts, 0.0, 5.0, 1.0, 2.0), a.updated_at DESC
       LIMIT ? OFFSET ?`;
 
     const { results } = await db
       .prepare(sql)
-      .bind(SNIPPET_START, SNIPPET_END, ...params, limit, offset)
+      .bind(SNIPPET_START, SNIPPET_END, ...filter.params, limit, offset)
       .all<Omit<ArtifactRow, 'content'> & { snippet: string | null }>();
 
     return results.map((row) => ({
@@ -150,27 +189,15 @@ export async function listArtifacts(
     }));
   }
 
-  const conditions: string[] = [];
-  const params: unknown[] = [];
-
-  if (options.query?.trim()) {
-    const pattern = `%${options.query.trim()}%`;
-    conditions.push('(title LIKE ? OR content LIKE ?)');
-    params.push(pattern, pattern);
-  }
-
-  if (options.tag?.trim()) {
-    conditions.push('EXISTS (SELECT 1 FROM json_each(artifacts.tags) WHERE value = ?)');
-    params.push(options.tag.trim());
-  }
-
-  const whereClause = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';
-  const sql = `SELECT id, title, tags, created_at, updated_at FROM artifacts ${whereClause} ORDER BY updated_at DESC LIMIT ? OFFSET ?`;
-  params.push(limit, offset);
+  const sql = `SELECT a.id, a.title, a.tags, a.created_at, a.updated_at
+    FROM ${filter.fromClause}
+    ${filter.whereClause}
+    ORDER BY a.updated_at DESC
+    LIMIT ? OFFSET ?`;
 
   const { results } = await db
     .prepare(sql)
-    .bind(...params)
+    .bind(...filter.params, limit, offset)
     .all<Omit<ArtifactRow, 'content'>>();
 
   return results.map(toArtifactSummary);
@@ -180,48 +207,10 @@ export async function countArtifacts(
   db: D1Database,
   options: { query?: string; tag?: string } = {}
 ): Promise<number> {
-  const ftsQuery = options.query?.trim() ? buildFtsQuery(options.query) : null;
-
-  if (ftsQuery) {
-    const conditions = ['artifacts_fts MATCH ?'];
-    const params: unknown[] = [ftsQuery];
-
-    if (options.tag?.trim()) {
-      conditions.push('EXISTS (SELECT 1 FROM json_each(a.tags) WHERE value = ?)');
-      params.push(options.tag.trim());
-    }
-
-    const row = await db
-      .prepare(
-        `SELECT COUNT(*) AS count
-         FROM artifacts_fts
-         JOIN artifacts a ON a.id = artifacts_fts.artifact_id
-         WHERE ${conditions.join(' AND ')}`
-      )
-      .bind(...params)
-      .first<{ count: number }>();
-
-    return Number(row?.count ?? 0);
-  }
-
-  const conditions: string[] = [];
-  const params: unknown[] = [];
-
-  if (options.query?.trim()) {
-    const pattern = `%${options.query.trim()}%`;
-    conditions.push('(title LIKE ? OR content LIKE ?)');
-    params.push(pattern, pattern);
-  }
-
-  if (options.tag?.trim()) {
-    conditions.push('EXISTS (SELECT 1 FROM json_each(artifacts.tags) WHERE value = ?)');
-    params.push(options.tag.trim());
-  }
-
-  const whereClause = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';
+  const filter = buildArtifactFilter(options);
   const row = await db
-    .prepare(`SELECT COUNT(*) AS count FROM artifacts ${whereClause}`)
-    .bind(...params)
+    .prepare(`SELECT COUNT(*) AS count FROM ${filter.fromClause} ${filter.whereClause}`)
+    .bind(...filter.params)
     .first<{ count: number }>();
 
   return Number(row?.count ?? 0);
