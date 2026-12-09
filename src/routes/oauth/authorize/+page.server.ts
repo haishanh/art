@@ -114,7 +114,7 @@ export const actions: Actions = {
     if (decision !== 'approve') {
       target.searchParams.set('error', 'access_denied');
       target.searchParams.set('error_description', 'The user denied the authorization request.');
-      redirect(302, target.toString());
+      redirect(302, target.toString(), { external: true });
     }
 
     const code = await createAuthorizationCode(db, {
@@ -127,6 +127,6 @@ export const actions: Actions = {
     });
 
     target.searchParams.set('code', code);
-    redirect(302, target.toString());
+    redirect(302, target.toString(), { external: true });
   }
 };
