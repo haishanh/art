@@ -191,11 +191,10 @@
 
     .callout {
       margin: 1.25rem 0;
-      padding: 0.85rem 1rem;
-      border: 1px solid var(--border);
-      border-left: 3px solid var(--callout-accent, var(--link));
-      border-radius: 0.5rem;
-      background: var(--surface-subtle);
+      padding: 0.9rem 1.05rem;
+      border: 1px solid color-mix(in srgb, var(--callout-accent, var(--link)) 25%, var(--border));
+      border-radius: 0.625rem;
+      background: color-mix(in srgb, var(--callout-accent, var(--link)) 9%, var(--bg));
     }
 
     .callout > :last-child {
