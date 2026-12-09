@@ -3,6 +3,7 @@
 	import '@fontsource-variable/jetbrains-mono/index.css';
 	import '#lib/styles/theme.css';
 	import favicon from '#lib/assets/favicon.svg';
+	import ThemeToggle from '#lib/components/ThemeToggle.svelte';
 	import type { LayoutProps } from './$types';
 
 	let { children }: LayoutProps = $props();
@@ -12,4 +13,5 @@
 	<link rel="icon" href={favicon} />
 </svelte:head>
 
+<ThemeToggle />
 {@render children()}
