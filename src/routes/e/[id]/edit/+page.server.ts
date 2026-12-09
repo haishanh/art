@@ -1,14 +1,12 @@
 import { error, fail, redirect } from '@sveltejs/kit';
-import { deleteArtifact, getArtifact, updateArtifact } from '#lib/server/artifacts.ts';
+import {
+  deleteArtifact,
+  getArtifact,
+  parseTagInput,
+  updateArtifact
+} from '#lib/server/artifacts.ts';
 import { getEnv } from '#lib/server/cf-env.ts';
 import type { Actions, PageServerLoad } from './$types';
-
-function parseTagInput(raw: string): string[] {
-  return raw
-    .split(',')
-    .map((t) => t.trim())
-    .filter(Boolean);
-}
 
 export const load: PageServerLoad = async ({ params }) => {
   const db = getEnv().DB;

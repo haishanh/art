@@ -1,14 +1,7 @@
 import { fail, redirect } from '@sveltejs/kit';
-import { createArtifact } from '#lib/server/artifacts.ts';
+import { createArtifact, parseTagInput } from '#lib/server/artifacts.ts';
 import { getEnv } from '#lib/server/cf-env.ts';
 import type { Actions } from './$types';
-
-function parseTagInput(raw: string): string[] {
-  return raw
-    .split(',')
-    .map((t) => t.trim())
-    .filter(Boolean);
-}
 
 export const actions: Actions = {
   default: async ({ request }) => {

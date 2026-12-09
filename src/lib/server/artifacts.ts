@@ -56,7 +56,7 @@ export const ALLOWED_IMAGE_TYPES = Object.keys(IMAGE_EXTENSIONS) as [string, ...
 
 export const MAX_IMAGE_BYTES = 10 * 1024 * 1024; // 10 MiB
 
-function parseTags(raw: string): string[] {
+export function parseJsonStringArray(raw: string): string[] {
   try {
     const parsed = JSON.parse(raw);
     return Array.isArray(parsed) ? parsed.filter((t): t is string => typeof t === 'string') : [];
@@ -65,11 +65,18 @@ function parseTags(raw: string): string[] {
   }
 }
 
+export function parseTagInput(raw: string): string[] {
+  return raw
+    .split(',')
+    .map((t) => t.trim())
+    .filter(Boolean);
+}
+
 function toArtifactSummary(row: Omit<ArtifactRow, 'content'>): ArtifactSummary {
   return {
     id: row.id,
     title: row.title,
-    tags: parseTags(row.tags),
+    tags: parseJsonStringArray(row.tags),
     created_at: row.created_at,
     updated_at: row.updated_at
   };

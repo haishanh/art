@@ -1,4 +1,5 @@
-import { getArtifact } from './artifacts.ts';
+import { getArtifact, parseJsonStringArray } from './artifacts.ts';
+import { randomToken } from './auth.ts';
 
 interface ShareRow {
   token: string;
@@ -26,25 +27,6 @@ export interface ShareSummary {
 
 export interface ArtifactShare extends ShareSummary {
   content: string;
-}
-
-function parseStringArray(raw: string): string[] {
-  try {
-    const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed.filter((v): v is string => typeof v === 'string') : [];
-  } catch {
-    return [];
-  }
-}
-
-function generateShareToken(): string {
-  const bytes = new Uint8Array(24);
-  crypto.getRandomValues(bytes);
-  let binary = '';
-  for (let i = 0; i < bytes.length; i++) {
-    binary += String.fromCharCode(bytes[i]);
-  }
-  return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }
 
 export function extractImageKeys(content: string): string[] {
@@ -94,8 +76,8 @@ function toShareSummary(row: Omit<ShareRow, 'content'>, origin: string): ShareSu
     url: `${origin}${path}`,
     artifact_id: row.artifact_id,
     title: row.title,
-    tags: parseStringArray(row.tags),
-    image_keys: parseStringArray(row.image_keys),
+    tags: parseJsonStringArray(row.tags),
+    image_keys: parseJsonStringArray(row.image_keys),
     created_at: row.created_at,
     expires_at: row.expires_at
   };
@@ -112,7 +94,7 @@ export async function createArtifactShare(
     throw new Error(`Artifact "${artifactId}" not found.`);
   }
 
-  const token = generateShareToken();
+  const token = randomToken(24);
   const imageKeys = extractImageKeys(artifact.content);
   const nowDate = new Date();
   const created_at = nowDate.toISOString();
