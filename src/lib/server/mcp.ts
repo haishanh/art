@@ -2,6 +2,7 @@ import { McpServer, ResourceTemplate } from '@modelcontextprotocol/sdk/server/mc
 import { z } from 'zod';
 import {
   ALLOWED_IMAGE_TYPES,
+  cleanupOrphanImages,
   createArtifact,
   deleteArtifact,
   deleteImage,
@@ -279,6 +280,25 @@ export function createMcpServer({ db, images, origin }: McpServerContext): McpSe
         return errorResult(`Image "${key}" not found.`);
       }
       return jsonResult({ key, deleted: true });
+    }
+  );
+
+  server.registerTool(
+    'cleanup_orphan_images',
+    {
+      title: 'Cleanup Orphan Images',
+      description:
+        'Find and optionally delete R2 images that are not linked to or referenced in any markdown artifact.',
+      inputSchema: {
+        dry_run: z
+          .boolean()
+          .optional()
+          .describe('Preview orphan images without deleting (default true)')
+      }
+    },
+    async ({ dry_run }) => {
+      const result = await cleanupOrphanImages(db, images, origin, { dryRun: dry_run ?? true });
+      return jsonResult(result);
     }
   );
 

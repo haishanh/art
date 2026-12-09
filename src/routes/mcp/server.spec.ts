@@ -70,7 +70,8 @@ describe('/mcp markdown artifacts server', () => {
         'delete_artifact',
         'upload_image',
         'list_images',
-        'delete_image'
+        'delete_image',
+        'cleanup_orphan_images'
       ])
     );
     expect(toolNames).not.toContain('add');
@@ -280,5 +281,60 @@ describe('/mcp markdown artifacts server', () => {
     const finalDoc = JSON.parse(finalRes.body.result.content[0].text);
     expect(finalDoc.content).toBe('# Patched Title\n\nbaz bar baz\n');
     expect(finalDoc.url).toBe('http://localhost:5173/e/doc');
+  });
+
+  it('detects and cleans up orphaned images via cleanup_orphan_images', async () => {
+    const pngBase64 =
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=';
+
+    // Upload an orphan image (no artifact_id, not referenced anywhere)
+    const orphanRes = await callMcp({
+      method: 'tools/call',
+      params: {
+        name: 'upload_image',
+        arguments: { data_base64: pngBase64, content_type: 'image/png', filename: 'orphan.png' }
+      }
+    });
+    const orphan = JSON.parse(orphanRes.body.result.content[0].text);
+
+    // Upload an image referenced only via markdown body
+    const refRes = await callMcp({
+      method: 'tools/call',
+      params: {
+        name: 'upload_image',
+        arguments: { data_base64: pngBase64, content_type: 'image/png', filename: 'used.png' }
+      }
+    });
+    const used = JSON.parse(refRes.body.result.content[0].text);
+
+    await callMcp({
+      method: 'tools/call',
+      params: {
+        name: 'create_artifact',
+        arguments: { id: 'ref-doc', title: 'Ref Doc', content: `See ${used.markdown}` }
+      }
+    });
+
+    // Dry run reports only the orphan without deleting
+    const dryRes = await callMcp({
+      method: 'tools/call',
+      params: { name: 'cleanup_orphan_images', arguments: { dry_run: true } }
+    });
+    const dry = JSON.parse(dryRes.body.result.content[0].text);
+    expect(dry.dry_run).toBe(true);
+    expect(dry.count).toBe(1);
+    expect(dry.orphans[0].key).toBe(orphan.key);
+    expect(env.store.has(orphan.key)).toBe(true);
+
+    // Real cleanup deletes only the orphan
+    const cleanRes = await callMcp({
+      method: 'tools/call',
+      params: { name: 'cleanup_orphan_images', arguments: { dry_run: false } }
+    });
+    const clean = JSON.parse(cleanRes.body.result.content[0].text);
+    expect(clean.dry_run).toBe(false);
+    expect(clean.count).toBe(1);
+    expect(env.store.has(orphan.key)).toBe(false);
+    expect(env.store.has(used.key)).toBe(true);
   });
 });

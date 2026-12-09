@@ -493,3 +493,52 @@ export async function deleteImage(db: D1Database, images: R2Bucket, key: string)
   await db.prepare('DELETE FROM images WHERE key = ?').bind(key).run();
   return true;
 }
+
+export async function findOrphanImages(db: D1Database, origin: string): Promise<ImageRecord[]> {
+  const [{ results: imageRows }, { results: artifactRows }] = await Promise.all([
+    db
+      .prepare(
+        'SELECT key, artifact_id, filename, content_type, size, created_at FROM images ORDER BY created_at DESC'
+      )
+      .all<ImageRow>(),
+    db.prepare('SELECT id, content FROM artifacts').all<{ id: string; content: string }>()
+  ]);
+
+  const artifactIds = new Set(artifactRows.map((a) => a.id));
+
+  return imageRows
+    .filter((row) => {
+      if (row.artifact_id && artifactIds.has(row.artifact_id)) {
+        return false;
+      }
+      const rawPath = `/images/${row.key}`;
+      const encodedPath = `/images/${encodeURIComponent(row.key)}`;
+      return !artifactRows.some(
+        (a) => a.content.includes(rawPath) || a.content.includes(encodedPath)
+      );
+    })
+    .map((row) => toImageRecord(row, origin));
+}
+
+export async function cleanupOrphanImages(
+  db: D1Database,
+  images: R2Bucket,
+  origin: string,
+  options: { dryRun?: boolean } = {}
+): Promise<{ dry_run: boolean; count: number; orphans: ImageRecord[] }> {
+  const dryRun = options.dryRun ?? true;
+  const orphans = await findOrphanImages(db, origin);
+
+  if (!dryRun) {
+    for (const orphan of orphans) {
+      await images.delete(orphan.key);
+      await db.prepare('DELETE FROM images WHERE key = ?').bind(orphan.key).run();
+    }
+  }
+
+  return {
+    dry_run: dryRun,
+    count: orphans.length,
+    orphans
+  };
+}
