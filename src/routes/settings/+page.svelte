@@ -1,18 +1,11 @@
 <script lang="ts">
   import { ArrowLeft } from '@lucide/svelte';
+  import LocalTime from '#lib/components/LocalTime.svelte';
   import type { PageProps } from './$types';
 
   let { data }: PageProps = $props();
 
   let otherSessionCount = $derived(data.sessions.filter((s) => !s.is_current).length);
-
-  function formatDateTime(iso: string): string {
-    return new Date(iso).toLocaleString('en-US', {
-      dateStyle: 'medium',
-      timeStyle: 'short',
-      timeZone: 'UTC'
-    });
-  }
 </script>
 
 <svelte:head>
@@ -49,11 +42,9 @@
                 <code class="id-chip">{token.token_hash.slice(0, 8)}</code>
               </div>
               <div class="item-meta">
-                <span>Issued {formatDateTime(token.created_at)} UTC</span>
+                <LocalTime iso={token.created_at} prefix="Issued " />
                 <span>·</span>
-                <span>
-                  Expires {formatDateTime(token.refresh_expires_at ?? token.expires_at)} UTC
-                </span>
+                <LocalTime iso={token.refresh_expires_at ?? token.expires_at} prefix="Expires " />
               </div>
               {#if token.scope}
                 <div class="scopes">
@@ -100,9 +91,9 @@
                 {/if}
               </div>
               <div class="item-meta">
-                <span>Signed in {formatDateTime(session.created_at)} UTC</span>
+                <LocalTime iso={session.created_at} prefix="Signed in " />
                 <span>·</span>
-                <span>Expires {formatDateTime(session.expires_at)} UTC</span>
+                <LocalTime iso={session.expires_at} prefix="Expires " />
               </div>
             </div>
             <form method="POST" action="?/revokeSession">
@@ -137,10 +128,10 @@
                 <code class="id-chip">{share.token.slice(0, 8)}</code>
               </div>
               <div class="item-meta">
-                <span>Captured {formatDateTime(share.created_at)} UTC</span>
+                <LocalTime iso={share.created_at} prefix="Captured " />
                 {#if share.expires_at}
                   <span>·</span>
-                  <span>Expires {formatDateTime(share.expires_at)} UTC</span>
+                  <LocalTime iso={share.expires_at} prefix="Expires " />
                 {/if}
               </div>
             </div>

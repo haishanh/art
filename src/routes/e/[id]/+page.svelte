@@ -1,6 +1,7 @@
 <script lang="ts">
   import { ArrowLeft, Check, ChevronDown, Copy, Download, Pencil, Share2 } from '@lucide/svelte';
   import { Popover, Select, mergeProps } from 'bits-ui';
+  import LocalTime from '#lib/components/LocalTime.svelte';
   import MarkdownBody from '#lib/components/MarkdownBody.svelte';
   import TableOfContents from '#lib/components/TableOfContents.svelte';
   import Tooltip from '#lib/components/Tooltip.svelte';
@@ -26,22 +27,6 @@
   let copyingRaw = $state(false);
 
   let rawMdPath = $derived(`/e/${encodeURIComponent(data.artifact.id)}.md`);
-
-  let updatedLabel = $derived(
-    new Date(data.artifact.updated_at).toLocaleString('en-US', {
-      dateStyle: 'medium',
-      timeStyle: 'short',
-      timeZone: 'UTC'
-    })
-  );
-
-  function formatDateTime(iso: string): string {
-    return new Date(iso).toLocaleString('en-US', {
-      dateStyle: 'medium',
-      timeStyle: 'short',
-      timeZone: 'UTC'
-    });
-  }
 
   async function copyRawMarkdown() {
     if (copyingRaw) return;
@@ -213,9 +198,9 @@
                           {share.url}
                         </a>
                         <span class="share-meta">
-                          Captured {formatDateTime(share.created_at)} UTC
+                          <LocalTime iso={share.created_at} prefix="Captured " />
                           {#if share.expires_at}
-                            · Expires {formatDateTime(share.expires_at)} UTC
+                            · <LocalTime iso={share.expires_at} prefix="Expires " />
                           {/if}
                         </span>
                       </div>
@@ -263,7 +248,7 @@
 
     <h1>{data.artifact.title}</h1>
     <div class="artifact-meta">
-      <time datetime={data.artifact.updated_at}>Updated {updatedLabel} UTC</time>
+      <LocalTime iso={data.artifact.updated_at} prefix="Updated " />
       {#if data.artifact.tags.length > 0}
         <ul class="tags" aria-label="Tags">
           {#each data.artifact.tags as tag (tag)}

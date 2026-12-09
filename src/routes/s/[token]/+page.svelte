@@ -1,17 +1,10 @@
 <script lang="ts">
+  import LocalTime from '#lib/components/LocalTime.svelte';
   import MarkdownBody from '#lib/components/MarkdownBody.svelte';
   import TableOfContents from '#lib/components/TableOfContents.svelte';
   import type { PageProps } from './$types';
 
   let { data }: PageProps = $props();
-
-  let snapshotLabel = $derived(
-    new Date(data.share.created_at).toLocaleString('en-US', {
-      dateStyle: 'medium',
-      timeStyle: 'short',
-      timeZone: 'UTC'
-    })
-  );
 </script>
 
 <svelte:head>
@@ -23,7 +16,7 @@
   <header class="artifact-header">
     <div class="snapshot-bar">
       <span class="snapshot-badge">Shared snapshot</span>
-      <time datetime={data.share.created_at}>Captured {snapshotLabel} UTC</time>
+      <LocalTime iso={data.share.created_at} prefix="Captured " />
     </div>
     <h1>{data.share.title}</h1>
     {#if data.share.tags.length > 0}

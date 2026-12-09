@@ -1,6 +1,7 @@
 <script lang="ts">
   import { goto } from '$app/navigation';
   import { ChevronLeft, ChevronRight, Search, X } from '@lucide/svelte';
+  import LocalTime from '#lib/components/LocalTime.svelte';
   import type { PageProps } from './$types';
 
   let { data }: PageProps = $props();
@@ -44,13 +45,6 @@
     if (data.query) {
       goto(data.tag ? `/?tag=${encodeURIComponent(data.tag)}` : '/');
     }
-  }
-
-  function formatDate(iso: string): string {
-    return new Date(iso).toLocaleDateString('en-US', {
-      dateStyle: 'medium',
-      timeZone: 'UTC'
-    });
   }
 
   function parseSnippet(snippet: string): Array<{ text: string; highlight: boolean }> {
@@ -175,7 +169,7 @@
             </p>
           {/if}
           <div class="artifact-meta">
-            <time datetime={artifact.updated_at}>{formatDate(artifact.updated_at)}</time>
+            <LocalTime iso={artifact.updated_at} dateOnly />
             {#if artifact.tags.length > 0}
               <span class="tags">
                 {#each artifact.tags as tag (tag)}
