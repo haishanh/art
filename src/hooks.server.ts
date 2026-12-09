@@ -18,8 +18,44 @@ function isPublicPath(pathname: string): boolean {
   );
 }
 
+function isCsrfExemptPath(pathname: string): boolean {
+  return (
+    pathname === '/mcp' ||
+    pathname.startsWith('/mcp/') ||
+    pathname === '/oauth/register' ||
+    pathname === '/oauth/token' ||
+    pathname === '/oauth/revoke'
+  );
+}
+
+function isFormContentType(contentType: string | null): boolean {
+  if (!contentType) return false;
+  const mime = contentType.split(';', 1)[0].trim().toLowerCase();
+  return (
+    mime === 'application/x-www-form-urlencoded' ||
+    mime === 'multipart/form-data' ||
+    mime === 'text/plain'
+  );
+}
+
 export const handle: Handle = async ({ event, resolve }) => {
   const { url, cookies, request } = event;
+  const pathname = url.pathname;
+
+  if (
+    !isCsrfExemptPath(pathname) &&
+    (request.method === 'POST' ||
+      request.method === 'PUT' ||
+      request.method === 'PATCH' ||
+      request.method === 'DELETE') &&
+    isFormContentType(request.headers.get('content-type'))
+  ) {
+    const origin = request.headers.get('origin');
+    if (origin && origin !== url.origin) {
+      return new Response('Cross-site POST form submissions are forbidden', { status: 403 });
+    }
+  }
+
   const rawTheme = cookies.get('theme');
   const theme = rawTheme === 'light' || rawTheme === 'dark' ? rawTheme : 'system';
   event.locals.theme = theme;
@@ -29,8 +65,6 @@ export const handle: Handle = async ({ event, resolve }) => {
   const sessionToken = cookies.get(SESSION_COOKIE_NAME);
   const hasSession = db ? await validateSession(db, sessionToken) : false;
   event.locals.authenticated = hasSession;
-
-  const pathname = url.pathname;
 
   if (pathname === '/mcp' || pathname.startsWith('/mcp/')) {
     if (request.method === 'OPTIONS') {
