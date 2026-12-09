@@ -11,6 +11,7 @@ import { getEnv } from '#lib/server/cf-env.ts';
 function isPublicPath(pathname: string): boolean {
   return (
     pathname === '/login' ||
+    pathname.startsWith('/s/') ||
     pathname.startsWith('/.well-known/') ||
     pathname === '/oauth/register' ||
     pathname === '/oauth/token' ||
