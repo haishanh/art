@@ -1,14 +1,25 @@
 <script lang="ts">
-  import { ArrowLeft, Check, Copy, Download, Pencil, Share2 } from '@lucide/svelte';
+  import { ArrowLeft, Check, ChevronDown, Copy, Download, Pencil, Share2 } from '@lucide/svelte';
+  import { Popover, Select, mergeProps } from 'bits-ui';
   import MarkdownBody from '#lib/components/MarkdownBody.svelte';
   import TableOfContents from '#lib/components/TableOfContents.svelte';
   import Tooltip from '#lib/components/Tooltip.svelte';
   import type { PageProps } from './$types';
 
+  const EXPIRY_OPTIONS = [
+    { value: 'never', label: 'No expiry' },
+    { value: '7', label: '7 days' },
+    { value: '30', label: '30 days' }
+  ];
+
   let { data, form }: PageProps = $props();
 
   let shareOpen = $derived(
     Boolean(form && ('createdShare' in form || 'revokedToken' in form || 'shareError' in form))
+  );
+  let expiresInDays = $state('never');
+  let expiryLabel = $derived(
+    EXPIRY_OPTIONS.find((opt) => opt.value === expiresInDays)?.label ?? 'No expiry'
   );
   let copiedToken = $state<string | null>(null);
   let copiedRaw = $state(false);
@@ -108,25 +119,132 @@
           {/snippet}
         </Tooltip>
 
-        <Tooltip label={data.shares.length > 0 ? `Share (${data.shares.length} active)` : 'Share'}>
-          {#snippet trigger({ props })}
-            <button
-              {...props}
-              type="button"
-              class={['icon-action', shareOpen && 'active']}
-              aria-expanded={shareOpen}
-              aria-label={data.shares.length > 0
-                ? `Share snapshot (${data.shares.length} active)`
-                : 'Share snapshot'}
-              onclick={() => (shareOpen = !shareOpen)}
+        <Popover.Root bind:open={shareOpen}>
+          <Tooltip
+            label={data.shares.length > 0 ? `Share (${data.shares.length} active)` : 'Share'}
+          >
+            {#snippet trigger({ props: tooltipProps })}
+              <Popover.Trigger>
+                {#snippet child({ props: popoverProps })}
+                  <button
+                    {...mergeProps(tooltipProps, popoverProps)}
+                    type="button"
+                    class={['icon-action', shareOpen && 'active']}
+                    aria-label={data.shares.length > 0
+                      ? `Share snapshot (${data.shares.length} active)`
+                      : 'Share snapshot'}
+                  >
+                    <Share2 size={16} strokeWidth={1.85} aria-hidden="true" />
+                    {#if data.shares.length > 0}
+                      <span class="share-dot" aria-hidden="true"></span>
+                    {/if}
+                  </button>
+                {/snippet}
+              </Popover.Trigger>
+            {/snippet}
+          </Tooltip>
+
+          <Popover.Portal>
+            <Popover.Content
+              side="bottom"
+              align="end"
+              sideOffset={8}
+              class="art-share-popover"
+              aria-label="Public snapshot shares"
             >
-              <Share2 size={16} strokeWidth={1.85} aria-hidden="true" />
-              {#if data.shares.length > 0}
-                <span class="share-dot" aria-hidden="true"></span>
+              <div class="share-panel-head">
+                <h2>Share a fixed snapshot</h2>
+                <p class="share-desc">
+                  Creates a public read-only link frozen at this version. Future edits won't appear
+                  in the snapshot.
+                </p>
+              </div>
+
+              <form method="POST" action="?/createShare" class="share-create-form">
+                <input
+                  type="hidden"
+                  name="expires_in_days"
+                  value={expiresInDays === 'never' ? '' : expiresInDays}
+                />
+                <Select.Root type="single" bind:value={expiresInDays} items={EXPIRY_OPTIONS}>
+                  <Select.Trigger class="art-select-trigger" aria-label="Expiration">
+                    <span>{expiryLabel}</span>
+                    <ChevronDown size={13} strokeWidth={2} aria-hidden="true" />
+                  </Select.Trigger>
+                  <Select.Portal>
+                    <Select.Content sideOffset={4} class="art-select-content">
+                      <Select.Viewport>
+                        {#each EXPIRY_OPTIONS as option (option.value)}
+                          <Select.Item
+                            value={option.value}
+                            label={option.label}
+                            class="art-select-item"
+                          >
+                            {#snippet children({ selected })}
+                              <span>{option.label}</span>
+                              {#if selected}
+                                <Check size={13} strokeWidth={2.2} aria-hidden="true" />
+                              {/if}
+                            {/snippet}
+                          </Select.Item>
+                        {/each}
+                      </Select.Viewport>
+                    </Select.Content>
+                  </Select.Portal>
+                </Select.Root>
+                <button type="submit" class="share-create-btn">Create snapshot link</button>
+              </form>
+
+              {#if form && 'shareError' in form && form.shareError}
+                <p class="share-error" role="alert">{form.shareError}</p>
               {/if}
-            </button>
-          {/snippet}
-        </Tooltip>
+
+              {#if data.shares.length > 0}
+                <ul class="share-list">
+                  {#each data.shares as share (share.token)}
+                    <li class="share-item">
+                      <div class="share-item-info">
+                        <a
+                          href={share.path}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          class="share-url"
+                        >
+                          {share.url}
+                        </a>
+                        <span class="share-meta">
+                          Captured {formatDateTime(share.created_at)} UTC
+                          {#if share.expires_at}
+                            · Expires {formatDateTime(share.expires_at)} UTC
+                          {/if}
+                        </span>
+                      </div>
+                      <div class="share-item-actions">
+                        <button
+                          type="button"
+                          class="share-btn"
+                          onclick={() => copyShareUrl(share.token, share.url)}
+                        >
+                          {#if copiedToken === share.token}
+                            <Check size={13} strokeWidth={2.2} aria-hidden="true" />
+                            <span>Copied</span>
+                          {:else}
+                            <Copy size={13} strokeWidth={2} aria-hidden="true" />
+                            <span>Copy</span>
+                          {/if}
+                        </button>
+                        <form method="POST" action="?/revokeShare">
+                          <input type="hidden" name="token" value={share.token} />
+                          <button type="submit" class="share-revoke-btn">Revoke</button>
+                        </form>
+                      </div>
+                    </li>
+                  {/each}
+                </ul>
+              {/if}
+            </Popover.Content>
+          </Popover.Portal>
+        </Popover.Root>
 
         <Tooltip label="Edit">
           {#snippet trigger({ props })}
@@ -142,71 +260,6 @@
         </Tooltip>
       </div>
     </div>
-
-    {#if shareOpen}
-      <section class="share-panel" aria-label="Public snapshot shares">
-        <div class="share-panel-head">
-          <div>
-            <h2>Share a fixed snapshot</h2>
-            <p class="share-desc">
-              Creates a public read-only link frozen at this version. Future edits won't appear in
-              the snapshot.
-            </p>
-          </div>
-          <form method="POST" action="?/createShare" class="share-create-form">
-            <select name="expires_in_days" aria-label="Expiration">
-              <option value="">No expiry</option>
-              <option value="7">7 days</option>
-              <option value="30">30 days</option>
-            </select>
-            <button type="submit" class="share-create-btn">Create snapshot link</button>
-          </form>
-        </div>
-
-        {#if form && 'shareError' in form && form.shareError}
-          <p class="share-error" role="alert">{form.shareError}</p>
-        {/if}
-
-        {#if data.shares.length > 0}
-          <ul class="share-list">
-            {#each data.shares as share (share.token)}
-              <li class="share-item">
-                <div class="share-item-info">
-                  <a href={share.path} target="_blank" rel="noopener noreferrer" class="share-url">
-                    {share.url}
-                  </a>
-                  <span class="share-meta">
-                    Captured {formatDateTime(share.created_at)} UTC
-                    {#if share.expires_at}
-                      · Expires {formatDateTime(share.expires_at)} UTC
-                    {/if}
-                  </span>
-                </div>
-                <div class="share-item-actions">
-                  <button
-                    type="button"
-                    class="share-btn"
-                    onclick={() => copyShareUrl(share.token, share.url)}
-                  >
-                    {#if copiedToken === share.token}
-                      <Check size={13} strokeWidth={2.2} aria-hidden="true" />
-                      <span>Copied</span>
-                    {:else}
-                      <Copy size={13} strokeWidth={2} aria-hidden="true" />
-                      <span>Copy</span>
-                    {/if}
-                  </button>
-                  <form method="POST" action="?/revokeShare">
-                    <input type="hidden" name="token" value={share.token} />
-                    <button type="submit" class="share-revoke-btn">Revoke</button>
-                  </form>
-                </div>
-              </li>
-            {/each}
-          </ul>
-        {/if}
-      </section>
-    {/if}
 
     <h1>{data.artifact.title}</h1>
     <div class="artifact-meta">
@@ -411,23 +464,23 @@
     background: var(--link);
   }
 
-  .share-panel {
-    margin-bottom: 1.25rem;
+  :global(.art-share-popover) {
+    z-index: 50;
+    width: min(440px, calc(100vw - 2rem));
     padding: 1rem 1.1rem;
     border: 1px solid var(--border);
-    border-radius: 0.625rem;
-    background: var(--surface-subtle);
+    border-radius: 0.75rem;
+    background: var(--bg);
+    color: var(--text);
+    box-shadow: 0 14px 36px rgba(0, 0, 0, 0.22);
+    outline: none;
   }
 
   .share-panel-head {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.85rem;
+    margin-bottom: 0.85rem;
   }
 
-  .share-panel h2 {
+  .share-panel-head h2 {
     margin: 0;
     font-size: 0.95rem;
     font-weight: 600;
@@ -436,23 +489,66 @@
   .share-desc {
     margin: 0.2rem 0 0;
     font-size: 0.8rem;
+    line-height: 1.45;
     color: var(--text-muted);
   }
 
   .share-create-form {
-    display: inline-flex;
+    display: flex;
     align-items: center;
     gap: 0.5rem;
   }
 
-  .share-create-form select {
-    padding: 0.38rem 0.6rem;
+  :global(.art-select-trigger) {
+    display: inline-flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.45rem;
+    min-width: 6.75rem;
+    padding: 0.38rem 0.65rem;
     border: 1px solid var(--border);
     border-radius: 9999px;
-    background: var(--bg);
+    background: var(--surface-subtle);
     color: var(--text);
     font: inherit;
     font-size: 0.8rem;
+    cursor: pointer;
+    transition: border-color 120ms ease;
+  }
+
+  :global(.art-select-trigger:hover),
+  :global(.art-select-trigger:focus-visible) {
+    border-color: var(--border-quote);
+    outline: none;
+  }
+
+  :global(.art-select-content) {
+    z-index: 70;
+    min-width: var(--bits-select-anchor-width);
+    padding: 0.25rem;
+    border: 1px solid var(--border);
+    border-radius: 0.55rem;
+    background: var(--bg);
+    color: var(--text);
+    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.2);
+    outline: none;
+  }
+
+  :global(.art-select-item) {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    padding: 0.38rem 0.6rem;
+    border-radius: 0.38rem;
+    font-size: 0.8rem;
+    cursor: pointer;
+    user-select: none;
+    outline: none;
+  }
+
+  :global(.art-select-item[data-highlighted]) {
+    background: var(--surface);
   }
 
   .share-create-btn {
