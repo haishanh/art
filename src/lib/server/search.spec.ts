@@ -41,6 +41,7 @@ describe('bilingual FTS5 search', () => {
     // English Porter stemming + prefix + title ranked higher than body
     const deployHits = await listArtifacts(env.db, { query: 'deploy' });
     expect(deployHits.map((a) => a.id)).toEqual(['en-title', 'en-body']);
+    expect(deployHits[1].snippet).toContain('[[H]]deploying[[/H]]');
 
     // 2-char Chinese word match
     const zhConfigHits = await listArtifacts(env.db, { query: '配置' });
@@ -48,6 +49,7 @@ describe('bilingual FTS5 search', () => {
 
     const zhImgHits = await listArtifacts(env.db, { query: '图片' });
     expect(zhImgHits.map((a) => a.id)).toEqual(['zh-doc']);
+    expect(zhImgHits[0].snippet).toContain('[[H]]图片[[/H]]存储');
 
     // Mixed English + Chinese query
     const mixedHits = await listArtifacts(env.db, { query: 'OAuth 认证' });

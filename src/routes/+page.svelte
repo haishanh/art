@@ -21,6 +21,30 @@
       timeZone: 'UTC'
     });
   }
+
+  function parseSnippet(snippet: string): Array<{ text: string; highlight: boolean }> {
+    const parts: Array<{ text: string; highlight: boolean }> = [];
+    let rest = snippet;
+    while (rest.length > 0) {
+      const start = rest.indexOf('[[H]]');
+      if (start === -1) {
+        parts.push({ text: rest, highlight: false });
+        break;
+      }
+      if (start > 0) {
+        parts.push({ text: rest.slice(0, start), highlight: false });
+      }
+      rest = rest.slice(start + 5);
+      const end = rest.indexOf('[[/H]]');
+      if (end === -1) {
+        parts.push({ text: rest, highlight: true });
+        break;
+      }
+      parts.push({ text: rest.slice(0, end), highlight: true });
+      rest = rest.slice(end + 6);
+    }
+    return parts;
+  }
 </script>
 
 <svelte:head>
@@ -100,6 +124,17 @@
           <a href="/e/{encodeURIComponent(artifact.id)}" class="artifact-title-link">
             {artifact.title}
           </a>
+          {#if artifact.snippet}
+            <p class="artifact-snippet">
+              {#each parseSnippet(artifact.snippet) as part, idx (idx)}
+                {#if part.highlight}
+                  <mark>{part.text}</mark>
+                {:else}
+                  {part.text}
+                {/if}
+              {/each}
+            </p>
+          {/if}
           <div class="artifact-meta">
             <time datetime={artifact.updated_at}>{formatDate(artifact.updated_at)}</time>
             {#if artifact.tags.length > 0}
@@ -330,6 +365,21 @@
     content: '';
     position: absolute;
     inset: 0;
+  }
+
+  .artifact-snippet {
+    margin: 0;
+    font-size: 0.875rem;
+    line-height: 1.5;
+    color: var(--text-muted);
+  }
+
+  .artifact-snippet mark {
+    padding: 0 0.2em;
+    border-radius: 0.2rem;
+    background: var(--code-bg);
+    color: var(--text);
+    font-weight: 500;
   }
 
   .artifact-meta {

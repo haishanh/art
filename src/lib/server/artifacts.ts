@@ -1,4 +1,11 @@
-import { buildFtsQuery, deleteArtifactFts, upsertArtifactFts } from './search.ts';
+import {
+  SNIPPET_END,
+  SNIPPET_START,
+  buildFtsQuery,
+  deleteArtifactFts,
+  formatSnippet,
+  upsertArtifactFts
+} from './search.ts';
 
 export interface ArtifactRow {
   id: string;
@@ -15,6 +22,7 @@ export interface ArtifactSummary {
   tags: string[];
   created_at: string;
   updated_at: string;
+  snippet?: string;
 }
 
 export interface Artifact extends ArtifactSummary {
@@ -123,20 +131,23 @@ export async function listArtifacts(
       params.push(options.tag.trim());
     }
 
-    const sql = `SELECT a.id, a.title, a.tags, a.created_at, a.updated_at
+    const sql = `SELECT a.id, a.title, a.tags, a.created_at, a.updated_at,
+        snippet(artifacts_fts, 2, ?, ?, '…', 20) AS snippet
       FROM artifacts_fts
       JOIN artifacts a ON a.id = artifacts_fts.artifact_id
       WHERE ${conditions.join(' AND ')}
       ORDER BY bm25(artifacts_fts, 0.0, 5.0, 1.0, 2.0), a.updated_at DESC
       LIMIT ? OFFSET ?`;
-    params.push(limit, offset);
 
     const { results } = await db
       .prepare(sql)
-      .bind(...params)
-      .all<Omit<ArtifactRow, 'content'>>();
+      .bind(SNIPPET_START, SNIPPET_END, ...params, limit, offset)
+      .all<Omit<ArtifactRow, 'content'> & { snippet: string | null }>();
 
-    return results.map(toArtifactSummary);
+    return results.map((row) => ({
+      ...toArtifactSummary(row),
+      ...(row.snippet ? { snippet: formatSnippet(row.snippet) } : {})
+    }));
   }
 
   const conditions: string[] = [];

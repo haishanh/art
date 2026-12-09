@@ -1,5 +1,20 @@
 const segmenter = new Intl.Segmenter('zh', { granularity: 'word' });
 
+export const SNIPPET_START = '[[H]]';
+export const SNIPPET_END = '[[/H]]';
+
+export function formatSnippet(raw: string): string {
+  // Collapse artificial spaces between CJK characters introduced by Intl.Segmenter
+  let cleaned = raw.trim();
+  const cjkSpace = /([\p{Script=Han}])\s+(?=[\p{Script=Han}])/gu;
+  const cjkBeforeMark = /([\p{Script=Han}])\s+(\[\[\/?H\]\])(?=[\p{Script=Han}])/gu;
+  const cjkAfterMark = /([\p{Script=Han}]\[\[\/?H\]\])\s+(?=[\p{Script=Han}])/gu;
+  cleaned = cleaned.replace(cjkSpace, '$1');
+  cleaned = cleaned.replace(cjkBeforeMark, '$1$2');
+  cleaned = cleaned.replace(cjkAfterMark, '$1');
+  return cleaned;
+}
+
 export function segmentText(text: string): string {
   const tokens: string[] = [];
   for (const { segment, isWordLike } of segmenter.segment(text)) {
