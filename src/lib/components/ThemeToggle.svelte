@@ -1,22 +1,19 @@
 <script lang="ts">
 	import { Monitor, Moon, Sun } from '@lucide/svelte';
-	import type { Attachment } from 'svelte/attachments';
 
 	type ThemePreference = 'system' | 'light' | 'dark';
 
-	let theme = $state<ThemePreference>('system');
+	interface Props {
+		initialTheme?: ThemePreference;
+	}
+
+	let { initialTheme = 'system' }: Props = $props();
+	let theme = $derived<ThemePreference>(initialTheme);
 
 	const labels: Record<ThemePreference, string> = {
 		system: 'Theme: System (click to switch to Light)',
 		light: 'Theme: Light (click to switch to Dark)',
 		dark: 'Theme: Dark (click to switch to System)'
-	};
-
-	const syncFromDocument: Attachment<HTMLButtonElement> = () => {
-		const attr = document.documentElement.dataset.theme;
-		if (attr === 'light' || attr === 'dark') {
-			theme = attr;
-		}
 	};
 
 	function cycleTheme() {
@@ -26,18 +23,10 @@
 
 		if (next === 'system') {
 			delete document.documentElement.dataset.theme;
-			try {
-				localStorage.removeItem('theme');
-			} catch {
-				// Ignore storage errors
-			}
+			document.cookie = 'theme=; path=/; max-age=0; samesite=lax';
 		} else {
 			document.documentElement.dataset.theme = next;
-			try {
-				localStorage.setItem('theme', next);
-			} catch {
-				// Ignore storage errors
-			}
+			document.cookie = `theme=${next}; path=/; max-age=31536000; samesite=lax`;
 		}
 	}
 </script>
@@ -48,7 +37,6 @@
 	aria-label={labels[theme]}
 	title={labels[theme]}
 	onclick={cycleTheme}
-	{@attach syncFromDocument}
 >
 	{#if theme === 'light'}
 		<Sun size={16} strokeWidth={2} aria-hidden="true" />
