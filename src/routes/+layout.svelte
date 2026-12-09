@@ -1,5 +1,5 @@
 <script lang="ts">
-  import 'allo-font/allo.css';
+  import '#lib/styles/fonts.css';
   import '@fontsource-variable/jetbrains-mono/index.css';
   import '#lib/styles/theme.css';
   import { Tooltip } from 'bits-ui';
