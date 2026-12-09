@@ -18,6 +18,7 @@ import {
   deleteSessionByHash,
   exchangeAuthorizationCode,
   exchangeRefreshToken,
+  isRedirectUriAllowedForClient,
   listActiveOAuthTokens,
   listActiveSessions,
   pruneExpiredAuthRows,
@@ -404,5 +405,25 @@ describe('auth & OAuth 2.1', () => {
       .prepare('SELECT ip_hash FROM login_attempts')
       .all<{ ip_hash: string }>();
     expect(attempts.results.map((r) => r.ip_hash)).toEqual(['recent-ip']);
+  });
+
+  it('matches loopback redirect URIs with ephemeral ports per RFC 8252 Section 7.3', () => {
+    const registered = [
+      'http://127.0.0.1/callback',
+      'http://localhost:3000/cb',
+      'https://app.example/cb'
+    ];
+
+    expect(isRedirectUriAllowedForClient('http://127.0.0.1:54321/callback', registered)).toBe(true);
+    expect(isRedirectUriAllowedForClient('http://localhost:49152/cb', registered)).toBe(true);
+    expect(isRedirectUriAllowedForClient('https://app.example/cb', registered)).toBe(true);
+
+    // Must still reject wrong path, wrong host, or port changes on non-loopback HTTPS URIs
+    expect(isRedirectUriAllowedForClient('http://127.0.0.1:54321/other', registered)).toBe(false);
+    expect(isRedirectUriAllowedForClient('http://localhost:54321/callback', registered)).toBe(
+      false
+    );
+    expect(isRedirectUriAllowedForClient('https://app.example:8443/cb', registered)).toBe(false);
+    expect(isRedirectUriAllowedForClient('https://evil.example/cb', registered)).toBe(false);
   });
 });

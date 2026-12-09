@@ -229,6 +229,48 @@ export async function deleteSession(db: D1Database, token: string | undefined): 
   await db.prepare('DELETE FROM sessions WHERE token_hash = ?').bind(tokenHash).run();
 }
 
+const LOOPBACK_HOSTS = new Set(['127.0.0.1', 'localhost', '[::1]', '::1']);
+
+export function isRedirectUriAllowedForClient(
+  redirectUri: string,
+  registeredUris: string[]
+): boolean {
+  if (registeredUris.includes(redirectUri)) {
+    return true;
+  }
+
+  // RFC 8252 Section 7.3: allow any ephemeral port on loopback redirect URIs
+  // when scheme, hostname, pathname, and query match a registered loopback URI.
+  let requested: URL;
+  try {
+    requested = new URL(redirectUri);
+  } catch {
+    return false;
+  }
+
+  if (requested.protocol !== 'http:' || !LOOPBACK_HOSTS.has(requested.hostname)) {
+    return false;
+  }
+
+  for (const reg of registeredUris) {
+    try {
+      const registered = new URL(reg);
+      if (
+        registered.protocol === 'http:' &&
+        registered.hostname === requested.hostname &&
+        registered.pathname === requested.pathname &&
+        registered.search === requested.search
+      ) {
+        return true;
+      }
+    } catch {
+      continue;
+    }
+  }
+
+  return false;
+}
+
 export async function registerOAuthClient(
   db: D1Database,
   input: { client_name?: string; redirect_uris?: unknown }

@@ -3,6 +3,7 @@ import {
   SUPPORTED_SCOPES,
   createAuthorizationCode,
   isAllowedResource,
+  isRedirectUriAllowedForClient,
   resolveOAuthClient
 } from '#lib/server/auth.ts';
 import { getEnv } from '#lib/server/cf-env.ts';
@@ -45,7 +46,7 @@ async function validateAuthorizeParams(
     error(400, 'Unknown OAuth client.');
   }
 
-  if (!client.redirect_uris.includes(redirect_uri)) {
+  if (!isRedirectUriAllowedForClient(redirect_uri, client.redirect_uris)) {
     error(400, 'redirect_uri is not registered for this client.');
   }
 
