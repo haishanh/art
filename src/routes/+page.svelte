@@ -169,6 +169,11 @@
     color: var(--text-muted);
   }
 
+  .search-input::-webkit-search-cancel-button {
+    -webkit-appearance: none;
+    appearance: none;
+  }
+
   .search-input:focus {
     outline: none;
     border-color: var(--border-quote);
