@@ -28,7 +28,15 @@ describe('/e/[id] page server load', () => {
 				'',
 				'| Col A | Col B |',
 				'| --- | --- |',
-				'| 1 | 2 |'
+				'| 1 | 2 |',
+				'',
+				'```ts',
+				'const answer: number = 42;',
+				'```',
+				'',
+				'```unknownlang',
+				'plain fallback',
+				'```'
 			].join('\n')
 		});
 
@@ -46,6 +54,8 @@ describe('/e/[id] page server load', () => {
 		expect(result.html).toContain('<h2>Overview</h2>');
 		expect(result.html).toContain('<img src="/images/test.png" alt="diagram">');
 		expect(result.html).toContain('<table>');
+		expect(result.html).toContain('class="shiki github-dark-default"');
+		expect(result.html).toContain('plain fallback');
 		expect(result.html).not.toContain('<script>');
 		expect(result.html).not.toContain('javascript:');
 	});

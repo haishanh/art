@@ -136,17 +136,18 @@
 		}
 
 		pre {
-			background: #18181b;
-			color: #f4f4f5;
+			background: #0d1117;
+			color: #e6edf3;
 			padding: 1rem 1.25rem;
 			border-radius: 0.5rem;
 			overflow-x: auto;
+			line-height: 1.55;
 		}
 
 		pre code {
 			background: transparent;
 			padding: 0;
-			color: inherit;
+			font-size: 0.875rem;
 		}
 
 		blockquote {
