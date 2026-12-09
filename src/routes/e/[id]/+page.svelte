@@ -16,7 +16,8 @@
     })
   );
 
-  function enhanceCodeBlocks(_html: string): Attachment<HTMLElement> {
+  function enhanceCodeBlocks(html: string): Attachment<HTMLElement> {
+    void html;
     return (container) => {
       const cleanups: Array<() => void> = [];
 
