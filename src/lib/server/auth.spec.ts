@@ -20,6 +20,7 @@ import {
   exchangeRefreshToken,
   listActiveOAuthTokens,
   listActiveSessions,
+  pruneExpiredAuthRows,
   registerOAuthClient,
   revokeToken,
   revokeTokenByHash,
@@ -319,5 +320,89 @@ describe('auth & OAuth 2.1', () => {
     expect(
       await validateAccessToken(env.db, access_token, 'https://art.hs.workers.dev/mcp')
     ).toBeNull();
+  });
+
+  it('prunes expired sessions, codes, tokens, and stale login attempts while keeping valid rows', async () => {
+    const nowMs = Date.UTC(2026, 11, 9, 12, 0, 0);
+    const past = new Date(nowMs - 60_000).toISOString();
+    const oldRevoked = new Date(nowMs - 31 * 24 * 60 * 60 * 1000).toISOString();
+    const staleAttempt = new Date(nowMs - 25 * 60 * 60 * 1000).toISOString();
+    const future = new Date(nowMs + 60 * 60 * 1000).toISOString();
+
+    await env.db
+      .prepare('INSERT INTO sessions (token_hash, created_at, expires_at) VALUES (?, ?, ?)')
+      .bind('expired-session', past, past)
+      .run();
+    await env.db
+      .prepare('INSERT INTO sessions (token_hash, created_at, expires_at) VALUES (?, ?, ?)')
+      .bind('valid-session', past, future)
+      .run();
+
+    await env.db
+      .prepare(
+        'INSERT INTO oauth_codes (code_hash, client_id, redirect_uri, code_challenge, code_challenge_method, resource, scope, expires_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)'
+      )
+      .bind('expired-code', 'c1', 'http://127.0.0.1/cb', 'ch', 'S256', null, 'read', past)
+      .run();
+    await env.db
+      .prepare(
+        'INSERT INTO oauth_codes (code_hash, client_id, redirect_uri, code_challenge, code_challenge_method, resource, scope, expires_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)'
+      )
+      .bind('valid-code', 'c1', 'http://127.0.0.1/cb', 'ch', 'S256', null, 'read', future)
+      .run();
+
+    await env.db
+      .prepare(
+        'INSERT INTO oauth_tokens (token_hash, refresh_token_hash, client_id, resource, scope, created_at, expires_at, refresh_expires_at, revoked_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)'
+      )
+      .bind('expired-tok', 'r1', 'c1', null, 'read', past, past, past, null)
+      .run();
+    await env.db
+      .prepare(
+        'INSERT INTO oauth_tokens (token_hash, refresh_token_hash, client_id, resource, scope, created_at, expires_at, refresh_expires_at, revoked_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)'
+      )
+      .bind('old-revoked-tok', 'r2', 'c1', null, 'read', oldRevoked, future, future, oldRevoked)
+      .run();
+    await env.db
+      .prepare(
+        'INSERT INTO oauth_tokens (token_hash, refresh_token_hash, client_id, resource, scope, created_at, expires_at, refresh_expires_at, revoked_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)'
+      )
+      .bind('valid-tok', 'r3', 'c1', null, 'read', past, future, future, null)
+      .run();
+
+    await env.db
+      .prepare(
+        'INSERT INTO login_attempts (ip_hash, failures, locked_until, updated_at) VALUES (?, ?, ?, ?)'
+      )
+      .bind('stale-ip', 2, null, staleAttempt)
+      .run();
+    await env.db
+      .prepare(
+        'INSERT INTO login_attempts (ip_hash, failures, locked_until, updated_at) VALUES (?, ?, ?, ?)'
+      )
+      .bind('recent-ip', 3, null, past)
+      .run();
+
+    await pruneExpiredAuthRows(env.db, nowMs);
+
+    const sessions = await env.db
+      .prepare('SELECT token_hash FROM sessions')
+      .all<{ token_hash: string }>();
+    expect(sessions.results.map((r) => r.token_hash)).toEqual(['valid-session']);
+
+    const codes = await env.db
+      .prepare('SELECT code_hash FROM oauth_codes')
+      .all<{ code_hash: string }>();
+    expect(codes.results.map((r) => r.code_hash)).toEqual(['valid-code']);
+
+    const tokens = await env.db
+      .prepare('SELECT token_hash FROM oauth_tokens')
+      .all<{ token_hash: string }>();
+    expect(tokens.results.map((r) => r.token_hash)).toEqual(['valid-tok']);
+
+    const attempts = await env.db
+      .prepare('SELECT ip_hash FROM login_attempts')
+      .all<{ ip_hash: string }>();
+    expect(attempts.results.map((r) => r.ip_hash)).toEqual(['recent-ip']);
   });
 });

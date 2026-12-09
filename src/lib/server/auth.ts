@@ -161,7 +161,39 @@ export function buildWwwAuthenticateHeader(origin: string): string {
   return `Bearer resource_metadata="${origin}/.well-known/oauth-protected-resource/mcp"`;
 }
 
+export async function pruneExpiredAuthRows(db: D1Database, nowMs = Date.now()): Promise<void> {
+  const now = new Date(nowMs).toISOString();
+  const thirtyDaysAgo = new Date(nowMs - 30 * 24 * 60 * 60 * 1000).toISOString();
+  const oneDayAgo = new Date(nowMs - 24 * 60 * 60 * 1000).toISOString();
+
+  await Promise.all([
+    db.prepare('DELETE FROM sessions WHERE expires_at <= ?').bind(now).run(),
+    db.prepare('DELETE FROM oauth_codes WHERE expires_at <= ?').bind(now).run(),
+    db
+      .prepare(
+        `DELETE FROM oauth_tokens
+         WHERE (revoked_at IS NOT NULL AND revoked_at <= ?)
+            OR (refresh_expires_at IS NOT NULL AND refresh_expires_at <= ?)
+            OR (refresh_expires_at IS NULL AND expires_at <= ?)`
+      )
+      .bind(thirtyDaysAgo, now, now)
+      .run(),
+    db
+      .prepare(
+        'DELETE FROM login_attempts WHERE updated_at <= ? AND (locked_until IS NULL OR locked_until <= ?)'
+      )
+      .bind(oneDayAgo, now)
+      .run()
+  ]);
+}
+
 export async function createSession(db: D1Database): Promise<{ token: string; maxAge: number }> {
+  try {
+    await pruneExpiredAuthRows(db);
+  } catch {
+    // Never block login on opportunistic cleanup
+  }
+
   const token = randomToken(32);
   const tokenHash = await sha256Hex(token);
   const now = new Date();
@@ -325,6 +357,12 @@ async function issueTokenPair(
   db: D1Database,
   input: { client_id: string; resource: string | null; scope: string }
 ): Promise<TokenResponse> {
+  try {
+    await pruneExpiredAuthRows(db);
+  } catch {
+    // Never block token issuance on opportunistic cleanup
+  }
+
   const access_token = randomToken(32);
   const refresh_token = randomToken(32);
   const [tokenHash, refreshHash] = await Promise.all([
