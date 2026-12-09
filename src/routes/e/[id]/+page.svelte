@@ -114,7 +114,7 @@
   .toc-sidebar {
     grid-column: 1;
     grid-row: 2;
-    justify-self: end;
+    justify-self: start;
     width: 220px;
     position: sticky;
     top: 2.5rem;
