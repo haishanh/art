@@ -1,0 +1,236 @@
+import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { createTestEnv } from '../../routes/mcp/test-env';
+
+const mockEnv: { DB?: D1Database; IMAGES?: R2Bucket; ADMIN_PASSWORD?: string } = {};
+
+vi.mock('#lib/server/cf-env.ts', () => ({
+  getEnv: () => mockEnv
+}));
+
+import {
+  SESSION_COOKIE_NAME,
+  buildAuthorizationServerMetadata,
+  buildProtectedResourceMetadata,
+  createAuthorizationCode,
+  createSession,
+  deleteSession,
+  exchangeAuthorizationCode,
+  exchangeRefreshToken,
+  registerOAuthClient,
+  revokeToken,
+  sanitizeNextPath,
+  sha256Base64Url,
+  validateAccessToken,
+  validateSession,
+  verifyOwnerPassword
+} from './auth';
+import { handle } from '../../hooks.server';
+
+let env: ReturnType<typeof createTestEnv>;
+
+beforeEach(() => {
+  env = createTestEnv();
+  mockEnv.DB = env.db;
+  mockEnv.IMAGES = env.images;
+  mockEnv.ADMIN_PASSWORD = 'super-secret-password';
+});
+
+describe('auth & OAuth 2.1', () => {
+  it('verifies owner password and sanitizes next paths', async () => {
+    expect(await verifyOwnerPassword('super-secret-password', 'super-secret-password')).toBe(true);
+    expect(await verifyOwnerPassword('wrong', 'super-secret-password')).toBe(false);
+    expect(await verifyOwnerPassword('', 'super-secret-password')).toBe(false);
+
+    expect(sanitizeNextPath('/e/hello?tab=1')).toBe('/e/hello?tab=1');
+    expect(sanitizeNextPath('https://evil.com')).toBe('/');
+    expect(sanitizeNextPath('//evil.com')).toBe('/');
+  });
+
+  it('creates, validates, and deletes browser sessions', async () => {
+    const { token } = await createSession(env.db);
+    expect(await validateSession(env.db, token)).toBe(true);
+    expect(await validateSession(env.db, 'invalid-token')).toBe(false);
+
+    await deleteSession(env.db, token);
+    expect(await validateSession(env.db, token)).toBe(false);
+  });
+
+  it('completes OAuth 2.1 DCR, PKCE S256 exchange, refresh rotation, and revocation', async () => {
+    const origin = 'https://art.hs.workers.dev';
+    const prm = buildProtectedResourceMetadata(origin);
+    expect(prm.resource).toBe(`${origin}/mcp`);
+    expect(prm.authorization_servers).toEqual([origin]);
+
+    const asm = buildAuthorizationServerMetadata(origin);
+    expect(asm.code_challenge_methods_supported).toEqual(['S256']);
+    expect(asm.registration_endpoint).toBe(`${origin}/oauth/register`);
+
+    const client = await registerOAuthClient(env.db, {
+      client_name: 'Claude Code',
+      redirect_uris: ['http://127.0.0.1:4321/callback']
+    });
+    expect(client.client_id).toMatch(/^art_/);
+
+    await expect(
+      registerOAuthClient(env.db, {
+        redirect_uris: ['http://evil.example.com/callback']
+      })
+    ).rejects.toThrow();
+
+    const verifier = 'dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk';
+    const challenge = await sha256Base64Url(verifier);
+
+    const code = await createAuthorizationCode(env.db, {
+      client_id: client.client_id,
+      redirect_uri: 'http://127.0.0.1:4321/callback',
+      code_challenge: challenge,
+      code_challenge_method: 'S256',
+      resource: `${origin}/mcp`,
+      scope: 'artifacts:read artifacts:write'
+    });
+
+    // Wrong verifier fails and consumes code (single-use)
+    await expect(
+      exchangeAuthorizationCode(env.db, {
+        code,
+        client_id: client.client_id,
+        redirect_uri: 'http://127.0.0.1:4321/callback',
+        code_verifier: 'wrong-verifier',
+        resource: `${origin}/mcp`
+      })
+    ).rejects.toThrow(/PKCE/);
+
+    // Replaying consumed code fails
+    await expect(
+      exchangeAuthorizationCode(env.db, {
+        code,
+        client_id: client.client_id,
+        redirect_uri: 'http://127.0.0.1:4321/callback',
+        code_verifier: verifier,
+        resource: `${origin}/mcp`
+      })
+    ).rejects.toThrow();
+
+    // Fresh code succeeds
+    const code2 = await createAuthorizationCode(env.db, {
+      client_id: client.client_id,
+      redirect_uri: 'http://127.0.0.1:4321/callback',
+      code_challenge: challenge,
+      code_challenge_method: 'S256',
+      resource: `${origin}/mcp`,
+      scope: 'artifacts:read artifacts:write'
+    });
+
+    const tokens = await exchangeAuthorizationCode(env.db, {
+      code: code2,
+      client_id: client.client_id,
+      redirect_uri: 'http://127.0.0.1:4321/callback',
+      code_verifier: verifier,
+      resource: `${origin}/mcp`
+    });
+
+    expect(tokens.token_type).toBe('Bearer');
+    expect(await validateAccessToken(env.db, tokens.access_token, `${origin}/mcp`)).not.toBeNull();
+    expect(
+      await validateAccessToken(env.db, tokens.access_token, 'https://other.example.com/mcp')
+    ).toBeNull();
+
+    // Refresh token rotation
+    const rotated = await exchangeRefreshToken(env.db, {
+      refresh_token: tokens.refresh_token,
+      client_id: client.client_id,
+      resource: `${origin}/mcp`
+    });
+    expect(rotated.access_token).not.toBe(tokens.access_token);
+    expect(await validateAccessToken(env.db, tokens.access_token, `${origin}/mcp`)).toBeNull();
+    expect(await validateAccessToken(env.db, rotated.access_token, `${origin}/mcp`)).not.toBeNull();
+
+    // Revocation
+    await revokeToken(env.db, rotated.access_token);
+    expect(await validateAccessToken(env.db, rotated.access_token, `${origin}/mcp`)).toBeNull();
+  });
+
+  it('enforces auth in hooks.server.ts for /mcp, /images, and pages', async () => {
+    const resolve = vi.fn(async () => new Response('ok', { status: 200 }));
+
+    function makeEvent(urlStr: string, opts: { cookie?: string; bearer?: string } = {}) {
+      const headers = new Headers();
+      if (opts.bearer) headers.set('authorization', `Bearer ${opts.bearer}`);
+      return {
+        url: new URL(urlStr),
+        request: new Request(urlStr, { headers }),
+        cookies: {
+          get: (name: string) => (name === SESSION_COOKIE_NAME ? opts.cookie : undefined)
+        },
+        locals: {} as App.Locals
+      } as unknown as Parameters<typeof handle>[0]['event'];
+    }
+
+    // 1. Unauthenticated /mcp -> 401 with WWW-Authenticate resource_metadata
+    const mcpUnauth = await handle({
+      event: makeEvent('https://art.hs.workers.dev/mcp'),
+      resolve
+    });
+    expect(mcpUnauth.status).toBe(401);
+    expect(mcpUnauth.headers.get('www-authenticate')).toContain(
+      'resource_metadata="https://art.hs.workers.dev/.well-known/oauth-protected-resource/mcp"'
+    );
+
+    // 2. Unauthenticated page -> 303 redirect to /login?next=...
+    await expect(
+      handle({
+        event: makeEvent('https://art.hs.workers.dev/e/doc-1'),
+        resolve
+      })
+    ).rejects.toMatchObject({ status: 303, location: '/login?next=%2Fe%2Fdoc-1' });
+
+    // 3. Unauthenticated /images -> 401
+    const imgUnauth = await handle({
+      event: makeEvent('https://art.hs.workers.dev/images/test.png'),
+      resolve
+    });
+    expect(imgUnauth.status).toBe(401);
+
+    // 4. Authenticated page & image with session cookie -> 200
+    const { token: sessionToken } = await createSession(env.db);
+    const pageAuth = await handle({
+      event: makeEvent('https://art.hs.workers.dev/e/doc-1', { cookie: sessionToken }),
+      resolve
+    });
+    expect(pageAuth.status).toBe(200);
+
+    const imgAuth = await handle({
+      event: makeEvent('https://art.hs.workers.dev/images/test.png', { cookie: sessionToken }),
+      resolve
+    });
+    expect(imgAuth.status).toBe(200);
+
+    // 5. Authenticated /mcp with OAuth Bearer token -> 200
+    const client = await registerOAuthClient(env.db, {
+      client_name: 'Test',
+      redirect_uris: ['http://127.0.0.1:9999/cb']
+    });
+    const verifier = 'verifier-1234567890-abcdefghijklmnopqrstuvwxyz';
+    const code = await createAuthorizationCode(env.db, {
+      client_id: client.client_id,
+      redirect_uri: 'http://127.0.0.1:9999/cb',
+      code_challenge: await sha256Base64Url(verifier),
+      code_challenge_method: 'S256',
+      resource: 'https://art.hs.workers.dev/mcp',
+      scope: 'artifacts:read artifacts:write'
+    });
+    const { access_token } = await exchangeAuthorizationCode(env.db, {
+      code,
+      client_id: client.client_id,
+      redirect_uri: 'http://127.0.0.1:9999/cb',
+      code_verifier: verifier,
+      resource: 'https://art.hs.workers.dev/mcp'
+    });
+
+    const mcpAuth = await handle({
+      event: makeEvent('https://art.hs.workers.dev/mcp', { bearer: access_token }),
+      resolve
+    });
+    expect(mcpAuth.status).toBe(200);
+  });
+});

@@ -14,7 +14,7 @@
     <p class="subtitle">Enter the owner password to continue.</p>
 
     <form method="POST" class="auth-form">
-      <input type="hidden" name="next" value={form?.next ?? data.next} />
+      <input type="hidden" name="next" value={data.next} />
 
       <label class="field">
         <span>Password</span>
