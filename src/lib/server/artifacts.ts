@@ -58,6 +58,146 @@ export const ALLOWED_IMAGE_TYPES = Object.keys(IMAGE_EXTENSIONS) as [string, ...
 
 export const MAX_IMAGE_BYTES = 10 * 1024 * 1024; // 10 MiB
 
+export const MAX_ARTIFACT_REVISIONS = 30;
+
+export interface ArtifactRevisionSummary {
+  id: number;
+  artifact_id: string;
+  title: string;
+  tags: string[];
+  content_length: number;
+  created_at: string;
+}
+
+export interface ArtifactRevision extends ArtifactRevisionSummary {
+  content: string;
+}
+
+function hasRevisionWorthyChange(
+  existing: Artifact,
+  next: { title: string; content: string; tags: string[] }
+): boolean {
+  return (
+    next.title !== existing.title ||
+    next.content !== existing.content ||
+    JSON.stringify(next.tags) !== JSON.stringify(existing.tags)
+  );
+}
+
+async function recordArtifactRevision(db: D1Database, existing: Artifact): Promise<void> {
+  await db
+    .prepare(
+      'INSERT INTO artifact_revisions (artifact_id, title, content, tags, created_at) VALUES (?, ?, ?, ?, ?)'
+    )
+    .bind(
+      existing.id,
+      existing.title,
+      existing.content,
+      JSON.stringify(existing.tags),
+      existing.updated_at
+    )
+    .run();
+
+  await db
+    .prepare(
+      `DELETE FROM artifact_revisions
+       WHERE artifact_id = ?
+         AND id NOT IN (
+           SELECT id FROM artifact_revisions
+           WHERE artifact_id = ?
+           ORDER BY id DESC
+           LIMIT ?
+         )`
+    )
+    .bind(existing.id, existing.id, MAX_ARTIFACT_REVISIONS)
+    .run();
+}
+
+export async function listArtifactRevisions(
+  db: D1Database,
+  artifactId: string,
+  limit = MAX_ARTIFACT_REVISIONS
+): Promise<ArtifactRevisionSummary[]> {
+  const safeLimit = Math.min(Math.max(limit, 1), MAX_ARTIFACT_REVISIONS);
+  const { results } = await db
+    .prepare(
+      `SELECT id, artifact_id, title, tags, length(content) AS content_length, created_at
+       FROM artifact_revisions
+       WHERE artifact_id = ?
+       ORDER BY id DESC
+       LIMIT ?`
+    )
+    .bind(artifactId, safeLimit)
+    .all<{
+      id: number;
+      artifact_id: string;
+      title: string;
+      tags: string;
+      content_length: number;
+      created_at: string;
+    }>();
+
+  return results.map((row) => ({
+    id: Number(row.id),
+    artifact_id: row.artifact_id,
+    title: row.title,
+    tags: parseJsonStringArray(row.tags),
+    content_length: Number(row.content_length),
+    created_at: row.created_at
+  }));
+}
+
+export async function getArtifactRevision(
+  db: D1Database,
+  artifactId: string,
+  revisionId: number
+): Promise<ArtifactRevision | null> {
+  const row = await db
+    .prepare(
+      `SELECT id, artifact_id, title, content, tags, created_at
+       FROM artifact_revisions
+       WHERE artifact_id = ? AND id = ?`
+    )
+    .bind(artifactId, revisionId)
+    .first<{
+      id: number;
+      artifact_id: string;
+      title: string;
+      content: string;
+      tags: string;
+      created_at: string;
+    }>();
+
+  if (!row) return null;
+
+  return {
+    id: Number(row.id),
+    artifact_id: row.artifact_id,
+    title: row.title,
+    content: row.content,
+    tags: parseJsonStringArray(row.tags),
+    content_length: row.content.length,
+    created_at: row.created_at
+  };
+}
+
+export async function restoreArtifactRevision(
+  db: D1Database,
+  artifactId: string,
+  revisionId: number
+): Promise<Artifact | null> {
+  const revision = await getArtifactRevision(db, artifactId, revisionId);
+  if (!revision) {
+    return null;
+  }
+
+  return updateArtifact(db, artifactId, {
+    title: revision.title,
+    content: revision.content,
+    tags: revision.tags
+  });
+}
+
 export function parseJsonStringArray(raw: string): string[] {
   try {
     const parsed = JSON.parse(raw);
@@ -316,6 +456,10 @@ export async function updateArtifact(
   const pinned = patch.pinned ?? existing.pinned;
   const updated_at = new Date().toISOString();
 
+  if (hasRevisionWorthyChange(existing, { title, content, tags })) {
+    await recordArtifactRevision(db, existing);
+  }
+
   await db
     .prepare(
       'UPDATE artifacts SET title = ?, content = ?, tags = ?, pinned = ?, updated_at = ? WHERE id = ?'
@@ -436,6 +580,10 @@ export async function patchArtifact(
 
   if ((result.meta?.changes ?? 0) === 0) {
     throw new Error(`Conflict: artifact "${id}" was modified concurrently. Please retry.`);
+  }
+
+  if (hasRevisionWorthyChange(existing, { title, content, tags })) {
+    await recordArtifactRevision(db, existing);
   }
 
   await upsertArtifactFts(db, {

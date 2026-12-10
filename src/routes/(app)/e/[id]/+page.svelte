@@ -6,6 +6,7 @@
     ChevronDown,
     Copy,
     Download,
+    History,
     Pencil,
     Pin,
     Share2
@@ -255,6 +256,19 @@
             </Popover.Content>
           </Popover.Portal>
         </Popover.Root>
+
+        <Tooltip label="Revision history">
+          {#snippet trigger({ props })}
+            <a
+              {...props}
+              href="/e/{encodeURIComponent(data.artifact.id)}/history"
+              class="icon-action"
+              aria-label="Revision history"
+            >
+              <History size={16} strokeWidth={1.85} aria-hidden="true" />
+            </a>
+          {/snippet}
+        </Tooltip>
 
         <Tooltip label="Edit">
           {#snippet trigger({ props })}
