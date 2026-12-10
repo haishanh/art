@@ -1,35 +1,35 @@
 {
-	"$schema": "./node_modules/wrangler/config-schema.json",
-	"name": "art",
-	"compatibility_date": "2026-12-09",
-	"compatibility_flags": [
-		"nodejs_als"
-	],
-	"main": ".svelte-kit/cloudflare/_worker.js",
-	"assets": {
-		"binding": "ASSETS",
-		"directory": ".svelte-kit/cloudflare"
-	},
-	"workers_dev": true,
-	"preview_urls": true,
-	"routes": [
-		{
-			"pattern": "art.haishan.me",
-			"custom_domain": true
-		}
-	],
-	"d1_databases": [
-		{
-			"binding": "DB",
-			"database_name": "art-db",
-			"database_id": "ac34e076-b35e-41f4-aea4-276503e748b7",
-			"migrations_dir": "migrations"
-		}
-	],
-	"r2_buckets": [
-		{
-			"binding": "IMAGES",
-			"bucket_name": "art-images"
-		}
-	]
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "art",
+  "compatibility_date": "2026-12-09",
+  "compatibility_flags": [
+    "nodejs_als"
+  ],
+  "main": ".svelte-kit/cloudflare/_worker.js",
+  "assets": {
+    "binding": "ASSETS",
+    "directory": ".svelte-kit/cloudflare"
+  },
+  "workers_dev": true,
+  "preview_urls": true,
+  "routes": [
+    {
+      "pattern": "art.haishan.me",
+      "custom_domain": true
+    }
+  ],
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "art-db",
+      "database_id": "ac34e076-b35e-41f4-aea4-276503e748b7",
+      "migrations_dir": "migrations"
+    }
+  ],
+  "r2_buckets": [
+    {
+      "binding": "IMAGES",
+      "bucket_name": "art-images"
+    }
+  ]
 }
