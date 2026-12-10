@@ -24,6 +24,8 @@ describe('/e/[id] page server load', () => {
         '',
         '### Details',
         '',
+        '### Complexity $O(n \\log n)$',
+        '',
         'See ![diagram](/images/test.png) and [bad](javascript:alert(1)).',
         '',
         '<script>alert("xss")</script>',
@@ -76,7 +78,8 @@ describe('/e/[id] page server load', () => {
     );
     expect(result.toc).toEqual([
       { id: 'overview', text: 'Overview', depth: 2 },
-      { id: 'details', text: 'Details', depth: 3 }
+      { id: 'details', text: 'Details', depth: 3 },
+      { id: 'complexity-on-log-n', text: 'Complexity O(n \\log n)', depth: 3 }
     ]);
     expect(result.html).toContain('<img src="/images/test.png" alt="diagram">');
     expect(result.html).toContain('<table>');

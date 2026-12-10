@@ -7,12 +7,14 @@ import {
   createArtifact,
   deleteArtifact,
   deleteImage,
+  extractMarkdownHeadings,
   getArtifact,
   listArtifacts,
   listImages,
   patchArtifact,
   updateArtifact,
   uploadImage,
+  uploadImageFromUrl,
   upsertArtifact
 } from './artifacts.ts';
 import { createArtifactShare, listShares, revokeShare } from './shares.ts';
@@ -54,6 +56,7 @@ function artifactWriteSummary(origin: string, artifact: Artifact) {
     id: artifact.id,
     title: artifact.title,
     tags: artifact.tags,
+    pinned: artifact.pinned,
     created_at: artifact.created_at,
     updated_at: artifact.updated_at,
     content_length: artifact.content.length,
@@ -89,6 +92,10 @@ export function createMcpServer({ db, images, origin }: McpServerContext): McpSe
           .optional()
           .describe('Search query across title, content, and tags (FTS5 with substring fallback)'),
         tag: z.string().optional().describe('Filter artifacts by exact tag'),
+        pinned: z
+          .boolean()
+          .optional()
+          .describe('Filter by pinned status (true = pinned only, false = unpinned only)'),
         limit: z
           .number()
           .int()
@@ -112,23 +119,73 @@ export function createMcpServer({ db, images, origin }: McpServerContext): McpSe
     'get_artifact',
     {
       title: 'Get Markdown Artifact',
-      description: 'Retrieve a markdown artifact and its linked images by id.',
+      description:
+        'Retrieve a markdown artifact, headings outline, line count, and linked images by id. Supports metadata-only reads (`include_content: false`) or 1-based line slicing (`start_line` / `end_line`).',
       annotations: {
         readOnlyHint: true,
         idempotentHint: true,
         openWorldHint: false
       },
       inputSchema: {
-        id: z.string().min(1).describe('Artifact ID')
+        id: z.string().min(1).describe('Artifact ID'),
+        include_content: z
+          .boolean()
+          .optional()
+          .describe('Include markdown content in response (default true; set false for metadata + headings only)'),
+        start_line: z
+          .number()
+          .int()
+          .min(1)
+          .optional()
+          .describe('Optional 1-based inclusive start line for slicing content'),
+        end_line: z
+          .number()
+          .int()
+          .min(1)
+          .optional()
+          .describe('Optional 1-based inclusive end line for slicing content')
       }
     },
-    async ({ id }) => {
+    async ({ id, include_content, start_line, end_line }) => {
       const artifact = await getArtifact(db, id);
       if (!artifact) {
         return errorResult(`Artifact "${id}" not found.`);
       }
       const linkedImages = await listImages(db, origin, { artifact_id: id });
-      return jsonResult({ ...artifact, ...artifactUrl(origin, artifact.id), images: linkedImages });
+      const lines = artifact.content.length === 0 ? [] : artifact.content.split(/\r?\n/);
+      const headings = extractMarkdownHeadings(artifact.content);
+      const { content: fullContent, ...metadata } = artifact;
+      const base = {
+        ...metadata,
+        ...artifactUrl(origin, artifact.id),
+        content_length: fullContent.length,
+        line_count: lines.length,
+        headings,
+        images: linkedImages
+      };
+
+      if (include_content === false) {
+        return jsonResult(base);
+      }
+
+      if (start_line !== undefined || end_line !== undefined) {
+        const clampedStart = Math.max(1, start_line ?? 1);
+        const clampedEnd = Math.min(lines.length, end_line ?? lines.length);
+        if (end_line !== undefined && start_line !== undefined && end_line < start_line) {
+          return errorResult('end_line must be greater than or equal to start_line.');
+        }
+        const sliced =
+          lines.length === 0 || clampedStart > lines.length
+            ? ''
+            : lines.slice(clampedStart - 1, clampedEnd).join('\n');
+        return jsonResult({
+          ...base,
+          content: sliced,
+          content_range: { start_line: clampedStart, end_line: clampedEnd }
+        });
+      }
+
+      return jsonResult({ ...base, content: fullContent });
     }
   );
 
@@ -153,6 +210,10 @@ export function createMcpServer({ db, images, origin }: McpServerContext): McpSe
         title: z.string().min(1).describe('Artifact title (rendered as page <h1>)'),
         content: z.string().describe('Markdown content (start headings at ##)'),
         tags: z.array(z.string()).optional().describe('Optional list of tags'),
+        pinned: z
+          .boolean()
+          .optional()
+          .describe('Pin/star this artifact so it stays at the top of lists (default false)'),
         upsert: z
           .boolean()
           .optional()
@@ -197,11 +258,12 @@ export function createMcpServer({ db, images, origin }: McpServerContext): McpSe
         id: z.string().min(1).describe('Artifact ID'),
         title: z.string().min(1).optional().describe('New title'),
         content: z.string().optional().describe('New markdown content'),
-        tags: z.array(z.string()).optional().describe('Replacement list of tags')
+        tags: z.array(z.string()).optional().describe('Replacement list of tags'),
+        pinned: z.boolean().optional().describe('Pin or unpin the artifact')
       }
     },
-    async ({ id, title, content, tags }) => {
-      const updated = await updateArtifact(db, id, { title, content, tags });
+    async ({ id, title, content, tags, pinned }) => {
+      const updated = await updateArtifact(db, id, { title, content, tags, pinned });
       if (!updated) {
         return errorResult(`Artifact "${id}" not found.`);
       }
@@ -214,7 +276,7 @@ export function createMcpServer({ db, images, origin }: McpServerContext): McpSe
     {
       title: 'Patch Markdown Artifact',
       description:
-        'Apply one or more atomic search-and-replace edits to a markdown artifact without resending the entire document.',
+        'Apply one or more atomic search-and-replace edits and/or metadata updates (title, tags, pinned) to a markdown artifact without resending the entire document.',
       annotations: {
         readOnlyHint: false,
         destructiveHint: false,
@@ -235,8 +297,13 @@ export function createMcpServer({ db, images, origin }: McpServerContext): McpSe
                 )
             })
           )
-          .min(1)
-          .describe('Ordered list of search-and-replace edits applied atomically'),
+          .optional()
+          .describe(
+            'Ordered list of search-and-replace edits applied atomically (optional if updating title, tags, or pinned)'
+          ),
+        title: z.string().min(1).optional().describe('Optional updated title'),
+        tags: z.array(z.string()).optional().describe('Optional replacement list of tags'),
+        pinned: z.boolean().optional().describe('Optional pin/unpin toggle'),
         expected_updated_at: z
           .string()
           .optional()
@@ -245,9 +312,14 @@ export function createMcpServer({ db, images, origin }: McpServerContext): McpSe
           )
       }
     },
-    async ({ id, edits, expected_updated_at }) => {
+    async ({ id, edits, title, tags, pinned, expected_updated_at }) => {
       try {
-        const result = await patchArtifact(db, id, edits, { expected_updated_at });
+        const result = await patchArtifact(db, id, edits ?? [], {
+          expected_updated_at,
+          title,
+          tags,
+          pinned
+        });
         return jsonResult({ ...result, ...artifactUrl(origin, result.id) });
       } catch (err) {
         return errorResult(err instanceof Error ? err.message : 'Failed to patch artifact.');
@@ -289,21 +361,28 @@ export function createMcpServer({ db, images, origin }: McpServerContext): McpSe
     {
       title: 'Upload Image',
       description:
-        'Upload a base64-encoded image to the private R2 bucket and return a URL served through this server for embedding in markdown.',
+        'Upload an image to the private R2 bucket (from `data_base64` or by fetching a remote `source_url`) and return a URL served through this server for embedding in markdown.',
       annotations: {
         readOnlyHint: false,
         destructiveHint: false,
-        openWorldHint: false
+        openWorldHint: true
       },
       inputSchema: {
         data_base64: z
           .string()
           .min(1)
-          .describe('Base64-encoded image bytes (data URI prefix optional)'),
+          .optional()
+          .describe('Base64-encoded image bytes (data URI prefix optional; mutually exclusive with source_url)'),
+        source_url: z
+          .string()
+          .url()
+          .optional()
+          .describe('Public HTTP(S) image URL to fetch and store directly in R2 (mutually exclusive with data_base64)'),
         content_type: z
           .enum(ALLOWED_IMAGE_TYPES)
+          .optional()
           .describe(
-            'Image MIME type (e.g. image/png, image/jpeg, image/webp, image/gif, image/svg+xml, image/avif)'
+            'Image MIME type (required with data_base64; optional with source_url where it is inferred from response headers or URL)'
           ),
         filename: z.string().optional().describe('Original filename or alt label'),
         artifact_id: z
@@ -312,9 +391,31 @@ export function createMcpServer({ db, images, origin }: McpServerContext): McpSe
           .describe('Optional artifact ID to associate this image with')
       }
     },
-    async (args) => {
+    async ({ data_base64, source_url, content_type, filename, artifact_id }) => {
       try {
-        const image = await uploadImage(db, images, origin, args);
+        if (Boolean(data_base64) === Boolean(source_url)) {
+          return errorResult('Provide exactly one of `data_base64` or `source_url`.');
+        }
+
+        const image = source_url
+          ? await uploadImageFromUrl(db, images, origin, {
+              source_url,
+              content_type,
+              filename,
+              artifact_id
+            })
+          : await (async () => {
+              if (!content_type) {
+                throw new Error('`content_type` is required when uploading via `data_base64`.');
+              }
+              return uploadImage(db, images, origin, {
+                data_base64: data_base64!,
+                content_type,
+                filename,
+                artifact_id
+              });
+            })();
+
         return jsonResult({
           ...image,
           markdown: `![${image.filename}](${image.path})`

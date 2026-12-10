@@ -1,12 +1,13 @@
 <script lang="ts">
   import { goto } from '$app/navigation';
-  import { FileText, Image, Plus, Search, Settings } from '@lucide/svelte';
+  import { FileText, Image, Pin, Plus, Search, Settings } from '@lucide/svelte';
   import { Command, Dialog } from 'bits-ui';
 
   interface SearchArtifact {
     id: string;
     title: string;
     tags: string[];
+    pinned?: boolean;
   }
 
   interface PaletteItem {
@@ -14,6 +15,7 @@
     label: string;
     meta?: string;
     href: string;
+    pinned?: boolean;
     kind: 'artifact' | 'new' | 'images' | 'settings';
   }
 
@@ -49,6 +51,7 @@
       label: a.title,
       meta: a.tags.length > 0 ? a.tags.map((t) => `#${t}`).join(' ') : a.id,
       href: `/e/${encodeURIComponent(a.id)}`,
+      pinned: Boolean(a.pinned),
       kind: 'artifact' as const
     }))
   );
@@ -170,7 +173,11 @@
                       class="art-palette-item"
                     >
                       <span class="art-palette-item-left">
-                        <FileText size={15} strokeWidth={1.85} aria-hidden="true" />
+                        {#if item.pinned}
+                          <Pin size={14} strokeWidth={2} class="art-palette-pin" aria-hidden="true" />
+                        {:else}
+                          <FileText size={15} strokeWidth={1.85} aria-hidden="true" />
+                        {/if}
                         <span class="art-palette-item-label">{item.label}</span>
                       </span>
                       {#if item.meta}

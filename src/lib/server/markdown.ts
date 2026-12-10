@@ -251,10 +251,10 @@ export async function renderMarkdown(markdownContent: string): Promise<RenderedM
     .use(remarkMath)
     .use(remarkRehype)
     .use(rehypeSanitize)
+    .use(rehypeExtractToc(toc))
     .use(rehypeKatex, { throwOnError: false, strict: false })
     .use(rehypeGithubCallouts())
     .use(rehypeMermaidPele())
-    .use(rehypeExtractToc(toc))
     .use(rehypeShikiFromHighlighter, highlighter, {
       themes: {
         light: 'github-light-default',

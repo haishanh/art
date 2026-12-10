@@ -399,4 +399,141 @@ describe('/mcp markdown artifacts server', () => {
     expect(env.store.has(orphan.key)).toBe(false);
     expect(env.store.has(used.key)).toBe(true);
   });
+
+  it('supports patch_artifact metadata updates, pinning order/filtering, and get_artifact lightweight/sliced reads', async () => {
+    await callMcp({
+      method: 'tools/call',
+      params: {
+        name: 'create_artifact',
+        arguments: {
+          id: 'first',
+          title: 'First',
+          content: '## Alpha\n\nLine 3\n\n### Beta\n\nLine 7',
+          tags: ['a']
+        }
+      }
+    });
+
+    await callMcp({
+      method: 'tools/call',
+      params: {
+        name: 'create_artifact',
+        arguments: {
+          id: 'second',
+          title: 'Second',
+          content: '## Intro\n\nBody',
+          tags: ['b']
+        }
+      }
+    });
+
+    // Patch metadata + content atomically on "first" (including pinning it)
+    const patchedRes = await callMcp({
+      method: 'tools/call',
+      params: {
+        name: 'patch_artifact',
+        arguments: {
+          id: 'first',
+          title: 'First Pinned',
+          tags: ['a', 'featured'],
+          pinned: true,
+          edits: [{ old_text: 'Line 3', new_text: 'Line 3 edited' }]
+        }
+      }
+    });
+    expect(patchedRes.status).toBe(200);
+    const patched = JSON.parse(patchedRes.body.result.content[0].text);
+    expect(patched.title).toBe('First Pinned');
+    expect(patched.tags).toEqual(['a', 'featured']);
+    expect(patched.pinned).toBe(true);
+    expect(patched.edits_applied).toBe(1);
+
+    // Pinned artifact sorts first and can be filtered with pinned: true
+    const allRes = await callMcp({
+      method: 'tools/call',
+      params: { name: 'list_artifacts', arguments: {} }
+    });
+    const all = JSON.parse(allRes.body.result.content[0].text);
+    expect(all.artifacts[0].id).toBe('first');
+    expect(all.artifacts[0].pinned).toBe(true);
+
+    const pinnedOnlyRes = await callMcp({
+      method: 'tools/call',
+      params: { name: 'list_artifacts', arguments: { pinned: true } }
+    });
+    const pinnedOnly = JSON.parse(pinnedOnlyRes.body.result.content[0].text);
+    expect(pinnedOnly.count).toBe(1);
+    expect(pinnedOnly.artifacts[0].id).toBe('first');
+
+    // get_artifact with include_content: false returns headings + line_count without content
+    const metaRes = await callMcp({
+      method: 'tools/call',
+      params: {
+        name: 'get_artifact',
+        arguments: { id: 'first', include_content: false }
+      }
+    });
+    const meta = JSON.parse(metaRes.body.result.content[0].text);
+    expect(meta.content).toBeUndefined();
+    expect(meta.line_count).toBe(7);
+    expect(meta.headings).toEqual([
+      { depth: 2, text: 'Alpha', line: 1 },
+      { depth: 3, text: 'Beta', line: 5 }
+    ]);
+
+    // get_artifact with start_line/end_line returns sliced content
+    const sliceRes = await callMcp({
+      method: 'tools/call',
+      params: {
+        name: 'get_artifact',
+        arguments: { id: 'first', start_line: 3, end_line: 5 }
+      }
+    });
+    const sliced = JSON.parse(sliceRes.body.result.content[0].text);
+    expect(sliced.content).toBe('Line 3 edited\n\n### Beta');
+    expect(sliced.content_range).toEqual({ start_line: 3, end_line: 5 });
+  });
+
+  it('uploads images from remote source_url and rejects loopback URLs', async () => {
+    const blockedRes = await callMcp({
+      method: 'tools/call',
+      params: {
+        name: 'upload_image',
+        arguments: { source_url: 'http://127.0.0.1/secret.png' }
+      }
+    });
+    expect(blockedRes.body.result.isError).toBe(true);
+    expect(blockedRes.body.result.content[0].text).toContain('private or loopback');
+
+    const pngBytes = Uint8Array.from(
+      atob(
+        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII='
+      ),
+      (c) => c.charCodeAt(0)
+    );
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
+      new Response(pngBytes, {
+        status: 200,
+        headers: { 'content-type': 'image/png' }
+      })
+    );
+
+    try {
+      const res = await callMcp({
+        method: 'tools/call',
+        params: {
+          name: 'upload_image',
+          arguments: { source_url: 'https://example.com/assets/banner.png' }
+        }
+      });
+      expect(res.status).toBe(200);
+      expect(res.body.result.isError).toBeUndefined();
+      const uploaded = JSON.parse(res.body.result.content[0].text);
+      expect(uploaded.filename).toBe('banner.png');
+      expect(uploaded.content_type).toBe('image/png');
+      expect(env.store.has(uploaded.key)).toBe(true);
+    } finally {
+      fetchSpy.mockRestore();
+    }
+  });
 });

@@ -12,6 +12,7 @@ export interface ArtifactRow {
   title: string;
   content: string;
   tags: string;
+  pinned: number;
   created_at: string;
   updated_at: string;
 }
@@ -20,6 +21,7 @@ export interface ArtifactSummary {
   id: string;
   title: string;
   tags: string[];
+  pinned: boolean;
   created_at: string;
   updated_at: string;
   snippet?: string;
@@ -77,6 +79,7 @@ function toArtifactSummary(row: Omit<ArtifactRow, 'content'>): ArtifactSummary {
     id: row.id,
     title: row.title,
     tags: parseJsonStringArray(row.tags),
+    pinned: Boolean(row.pinned),
     created_at: row.created_at,
     updated_at: row.updated_at
   };
@@ -120,7 +123,7 @@ function decodeBase64(base64: string): Uint8Array {
   return bytes;
 }
 
-function buildArtifactFilter(options: { query?: string; tag?: string }): {
+function buildArtifactFilter(options: { query?: string; tag?: string; pinned?: boolean }): {
   isFts: boolean;
   fromClause: string;
   whereClause: string;
@@ -137,6 +140,11 @@ function buildArtifactFilter(options: { query?: string; tag?: string }): {
     if (trimmedTag) {
       conditions.push('EXISTS (SELECT 1 FROM json_each(a.tags) WHERE value = ?)');
       params.push(trimmedTag);
+    }
+
+    if (options.pinned !== undefined) {
+      conditions.push('a.pinned = ?');
+      params.push(options.pinned ? 1 : 0);
     }
 
     return {
@@ -161,6 +169,11 @@ function buildArtifactFilter(options: { query?: string; tag?: string }): {
     params.push(trimmedTag);
   }
 
+  if (options.pinned !== undefined) {
+    conditions.push('a.pinned = ?');
+    params.push(options.pinned ? 1 : 0);
+  }
+
   return {
     isFts: false,
     fromClause: 'artifacts a',
@@ -171,18 +184,18 @@ function buildArtifactFilter(options: { query?: string; tag?: string }): {
 
 export async function listArtifacts(
   db: D1Database,
-  options: { query?: string; tag?: string; limit?: number; offset?: number } = {}
+  options: { query?: string; tag?: string; pinned?: boolean; limit?: number; offset?: number } = {}
 ): Promise<ArtifactSummary[]> {
   const limit = Math.min(Math.max(options.limit ?? 50, 1), 200);
   const offset = Math.max(options.offset ?? 0, 0);
   const filter = buildArtifactFilter(options);
 
   if (filter.isFts) {
-    const sql = `SELECT a.id, a.title, a.tags, a.created_at, a.updated_at,
+    const sql = `SELECT a.id, a.title, a.tags, a.pinned, a.created_at, a.updated_at,
         snippet(artifacts_fts, 2, ?, ?, '…', 20) AS snippet
       FROM ${filter.fromClause}
       ${filter.whereClause}
-      ORDER BY bm25(artifacts_fts, 0.0, 5.0, 1.0, 2.0), a.updated_at DESC
+      ORDER BY bm25(artifacts_fts, 0.0, 5.0, 1.0, 2.0), a.pinned DESC, a.updated_at DESC
       LIMIT ? OFFSET ?`;
 
     const { results } = await db
@@ -196,10 +209,10 @@ export async function listArtifacts(
     }));
   }
 
-  const sql = `SELECT a.id, a.title, a.tags, a.created_at, a.updated_at
+  const sql = `SELECT a.id, a.title, a.tags, a.pinned, a.created_at, a.updated_at
     FROM ${filter.fromClause}
     ${filter.whereClause}
-    ORDER BY a.updated_at DESC
+    ORDER BY a.pinned DESC, a.updated_at DESC
     LIMIT ? OFFSET ?`;
 
   const { results } = await db
@@ -212,7 +225,7 @@ export async function listArtifacts(
 
 export async function countArtifacts(
   db: D1Database,
-  options: { query?: string; tag?: string } = {}
+  options: { query?: string; tag?: string; pinned?: boolean } = {}
 ): Promise<number> {
   const filter = buildArtifactFilter(options);
   const row = await db
@@ -225,7 +238,9 @@ export async function countArtifacts(
 
 export async function getArtifact(db: D1Database, id: string): Promise<Artifact | null> {
   const row = await db
-    .prepare('SELECT id, title, content, tags, created_at, updated_at FROM artifacts WHERE id = ?')
+    .prepare(
+      'SELECT id, title, content, tags, pinned, created_at, updated_at FROM artifacts WHERE id = ?'
+    )
     .bind(id)
     .first<ArtifactRow>();
 
@@ -234,17 +249,18 @@ export async function getArtifact(db: D1Database, id: string): Promise<Artifact 
 
 export async function createArtifact(
   db: D1Database,
-  input: { id?: string; title: string; content: string; tags?: string[] }
+  input: { id?: string; title: string; content: string; tags?: string[]; pinned?: boolean }
 ): Promise<Artifact> {
   const id = input.id ? sanitizeId(input.id) : crypto.randomUUID();
   const now = new Date().toISOString();
   const tags = [...new Set((input.tags ?? []).map((t) => t.trim()).filter(Boolean))];
+  const pinned = Boolean(input.pinned);
 
   await db
     .prepare(
-      'INSERT INTO artifacts (id, title, content, tags, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)'
+      'INSERT INTO artifacts (id, title, content, tags, pinned, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)'
     )
-    .bind(id, input.title, input.content, JSON.stringify(tags), now, now)
+    .bind(id, input.title, input.content, JSON.stringify(tags), pinned ? 1 : 0, now, now)
     .run();
 
   await upsertArtifactFts(db, { id, title: input.title, content: input.content, tags });
@@ -254,6 +270,7 @@ export async function createArtifact(
     title: input.title,
     content: input.content,
     tags,
+    pinned,
     created_at: now,
     updated_at: now
   };
@@ -261,14 +278,15 @@ export async function createArtifact(
 
 export async function upsertArtifact(
   db: D1Database,
-  input: { id?: string; title: string; content: string; tags?: string[] }
+  input: { id?: string; title: string; content: string; tags?: string[]; pinned?: boolean }
 ): Promise<{ artifact: Artifact; created: boolean }> {
   if (input.id) {
     const id = sanitizeId(input.id);
     const updated = await updateArtifact(db, id, {
       title: input.title,
       content: input.content,
-      tags: input.tags
+      tags: input.tags,
+      pinned: input.pinned
     });
     if (updated) {
       return { artifact: updated, created: false };
@@ -282,7 +300,7 @@ export async function upsertArtifact(
 export async function updateArtifact(
   db: D1Database,
   id: string,
-  patch: { title?: string; content?: string; tags?: string[] }
+  patch: { title?: string; content?: string; tags?: string[]; pinned?: boolean }
 ): Promise<Artifact | null> {
   const existing = await getArtifact(db, id);
   if (!existing) {
@@ -295,11 +313,14 @@ export async function updateArtifact(
     patch.tags !== undefined
       ? [...new Set(patch.tags.map((t) => t.trim()).filter(Boolean))]
       : existing.tags;
+  const pinned = patch.pinned ?? existing.pinned;
   const updated_at = new Date().toISOString();
 
   await db
-    .prepare('UPDATE artifacts SET title = ?, content = ?, tags = ?, updated_at = ? WHERE id = ?')
-    .bind(title, content, JSON.stringify(tags), updated_at, id)
+    .prepare(
+      'UPDATE artifacts SET title = ?, content = ?, tags = ?, pinned = ?, updated_at = ? WHERE id = ?'
+    )
+    .bind(title, content, JSON.stringify(tags), pinned ? 1 : 0, updated_at, id)
     .run();
 
   await upsertArtifactFts(db, { id, title, content, tags });
@@ -309,6 +330,7 @@ export async function updateArtifact(
     title,
     content,
     tags,
+    pinned,
     updated_at
   };
 }
@@ -322,6 +344,8 @@ export interface PatchEdit {
 export interface PatchArtifactResult {
   id: string;
   title: string;
+  tags: string[];
+  pinned: boolean;
   updated_at: string;
   edits_applied: number;
   total_replacements: number;
@@ -342,10 +366,17 @@ export async function patchArtifact(
   db: D1Database,
   id: string,
   edits: PatchEdit[],
-  options: { expected_updated_at?: string } = {}
+  options: {
+    expected_updated_at?: string;
+    title?: string;
+    tags?: string[];
+    pinned?: boolean;
+  } = {}
 ): Promise<PatchArtifactResult> {
-  if (edits.length === 0) {
-    throw new Error('At least one edit is required.');
+  const hasMetadataUpdate =
+    options.title !== undefined || options.tags !== undefined || options.pinned !== undefined;
+  if (edits.length === 0 && !hasMetadataUpdate) {
+    throw new Error('At least one edit or metadata update (title, tags, pinned) is required.');
   }
 
   const existing = await getArtifact(db, id);
@@ -388,10 +419,19 @@ export async function patchArtifact(
     }
   }
 
+  const title = options.title ?? existing.title;
+  const tags =
+    options.tags !== undefined
+      ? [...new Set(options.tags.map((t) => t.trim()).filter(Boolean))]
+      : existing.tags;
+  const pinned = options.pinned ?? existing.pinned;
   const updated_at = new Date().toISOString();
+
   const result = await db
-    .prepare('UPDATE artifacts SET content = ?, updated_at = ? WHERE id = ? AND updated_at = ?')
-    .bind(content, updated_at, id, existing.updated_at)
+    .prepare(
+      'UPDATE artifacts SET title = ?, content = ?, tags = ?, pinned = ?, updated_at = ? WHERE id = ? AND updated_at = ?'
+    )
+    .bind(title, content, JSON.stringify(tags), pinned ? 1 : 0, updated_at, id, existing.updated_at)
     .run();
 
   if ((result.meta?.changes ?? 0) === 0) {
@@ -400,14 +440,16 @@ export async function patchArtifact(
 
   await upsertArtifactFts(db, {
     id: existing.id,
-    title: existing.title,
+    title,
     content,
-    tags: existing.tags
+    tags
   });
 
   return {
     id: existing.id,
-    title: existing.title,
+    title,
+    tags,
+    pinned,
     updated_at,
     edits_applied: edits.length,
     total_replacements,
@@ -540,6 +582,137 @@ export async function uploadImage(
     filename: input.filename,
     artifact_id: input.artifact_id
   });
+}
+
+const EXT_TO_CONTENT_TYPE: Record<string, string> = {
+  png: 'image/png',
+  jpg: 'image/jpeg',
+  jpeg: 'image/jpeg',
+  webp: 'image/webp',
+  gif: 'image/gif',
+  svg: 'image/svg+xml',
+  avif: 'image/avif'
+};
+
+function assertSafeRemoteImageUrl(rawUrl: string): URL {
+  let parsed: URL;
+  try {
+    parsed = new URL(rawUrl);
+  } catch {
+    throw new Error('Invalid source_url.');
+  }
+
+  if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
+    throw new Error('source_url must use http or https.');
+  }
+
+  const host = parsed.hostname.toLowerCase();
+  if (
+    host === 'localhost' ||
+    host === '::1' ||
+    host === '[::1]' ||
+    host === '0.0.0.0' ||
+    host.endsWith('.local') ||
+    host.endsWith('.internal') ||
+    /^127\./.test(host) ||
+    /^10\./.test(host) ||
+    /^169\.254\./.test(host) ||
+    /^192\.168\./.test(host) ||
+    /^172\.(1[6-9]|2\d|3[01])\./.test(host)
+  ) {
+    throw new Error('source_url cannot target private or loopback addresses.');
+  }
+
+  return parsed;
+}
+
+export async function uploadImageFromUrl(
+  db: D1Database,
+  images: R2Bucket,
+  origin: string,
+  input: {
+    source_url: string;
+    content_type?: string;
+    filename?: string;
+    artifact_id?: string;
+  },
+  fetcher: typeof fetch = fetch
+): Promise<ImageRecord> {
+  const parsed = assertSafeRemoteImageUrl(input.source_url);
+  const res = await fetcher(parsed.toString());
+  if (!res.ok) {
+    throw new Error(`Failed to fetch source_url (HTTP ${res.status}).`);
+  }
+
+  const contentLengthHeader = res.headers.get('content-length');
+  if (contentLengthHeader) {
+    const declaredSize = Number(contentLengthHeader);
+    if (Number.isFinite(declaredSize) && declaredSize > MAX_IMAGE_BYTES) {
+      throw new Error(`Image exceeds maximum allowed size of ${MAX_IMAGE_BYTES} bytes.`);
+    }
+  }
+
+  const rawHeaderType = res.headers.get('content-type')?.split(';', 1)[0].trim().toLowerCase();
+  const pathBase = decodeURIComponent(parsed.pathname.split('/').pop() ?? '').trim();
+  const pathExt = pathBase.includes('.') ? pathBase.split('.').pop()?.toLowerCase() : undefined;
+  const inferredFromExt = pathExt ? EXT_TO_CONTENT_TYPE[pathExt] : undefined;
+
+  const contentType =
+    input.content_type ||
+    (rawHeaderType && rawHeaderType in IMAGE_EXTENSIONS ? rawHeaderType : undefined) ||
+    inferredFromExt;
+
+  if (!contentType) {
+    throw new Error(
+      `Could not determine a supported image content_type from source_url. Allowed: ${ALLOWED_IMAGE_TYPES.join(', ')}`
+    );
+  }
+
+  const bytes = new Uint8Array(await res.arrayBuffer());
+  return uploadImageBytes(db, images, origin, {
+    bytes,
+    content_type: contentType,
+    filename: input.filename || pathBase || undefined,
+    artifact_id: input.artifact_id
+  });
+}
+
+export interface MarkdownHeadingSummary {
+  depth: number;
+  text: string;
+  line: number;
+}
+
+export function extractMarkdownHeadings(content: string): MarkdownHeadingSummary[] {
+  const lines = content.split(/\r?\n/);
+  const headings: MarkdownHeadingSummary[] = [];
+  let fence: string | null = null;
+
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    const fenceMatch = /^\s*(`{3,}|~{3,})/.exec(line);
+    if (fenceMatch) {
+      const marker = fenceMatch[1][0];
+      if (!fence) {
+        fence = marker;
+      } else if (fence === marker) {
+        fence = null;
+      }
+      continue;
+    }
+    if (fence) continue;
+
+    const headingMatch = /^(#{1,6})\s+(.+?)\s*#*\s*$/.exec(line);
+    if (headingMatch) {
+      headings.push({
+        depth: headingMatch[1].length,
+        text: headingMatch[2].trim(),
+        line: i + 1
+      });
+    }
+  }
+
+  return headings;
 }
 
 export async function listImages(

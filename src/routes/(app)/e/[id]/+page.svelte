@@ -1,5 +1,15 @@
 <script lang="ts">
-  import { ArrowLeft, Check, ChevronDown, Copy, Download, Pencil, Share2 } from '@lucide/svelte';
+  import { enhance } from '$app/forms';
+  import {
+    ArrowLeft,
+    Check,
+    ChevronDown,
+    Copy,
+    Download,
+    Pencil,
+    Pin,
+    Share2
+  } from '@lucide/svelte';
   import { Popover, Select, mergeProps } from 'bits-ui';
   import ArticleLayout from '#lib/components/ArticleLayout.svelte';
   import LocalTime from '#lib/components/LocalTime.svelte';
@@ -71,6 +81,22 @@
         <span>Artifacts</span>
       </a>
       <div class="header-actions">
+        <form method="POST" action="?/togglePin" use:enhance class="pin-form">
+          <Tooltip label={data.artifact.pinned ? 'Unpin artifact' : 'Pin artifact'}>
+            {#snippet trigger({ props })}
+              <button
+                {...props}
+                type="submit"
+                class={['icon-action', data.artifact.pinned && 'pinned']}
+                aria-label={data.artifact.pinned ? 'Unpin artifact' : 'Pin artifact'}
+                aria-pressed={data.artifact.pinned}
+              >
+                <Pin size={16} strokeWidth={1.85} aria-hidden="true" />
+              </button>
+            {/snippet}
+          </Tooltip>
+        </form>
+
         <Tooltip label={copiedRaw ? 'Copied!' : 'Copy .md'}>
           {#snippet trigger({ props })}
             <button
@@ -274,6 +300,19 @@
     display: inline-flex;
     align-items: center;
     gap: 0.25rem;
+  }
+
+  .pin-form {
+    display: inline-flex;
+    margin: 0;
+  }
+
+  .icon-action.pinned {
+    color: var(--link);
+  }
+
+  .icon-action.pinned :global(svg) {
+    fill: currentColor;
   }
 
   .back-link {

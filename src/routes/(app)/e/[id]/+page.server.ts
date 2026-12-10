@@ -1,6 +1,6 @@
 import { error, fail } from '@sveltejs/kit';
 import { getEnv } from '#lib/server/cf-env.ts';
-import { getArtifact } from '#lib/server/artifacts.ts';
+import { getArtifact, updateArtifact } from '#lib/server/artifacts.ts';
 import { renderMarkdown } from '#lib/server/markdown.ts';
 import { createArtifactShare, listShares, revokeShare } from '#lib/server/shares.ts';
 import type { Actions, PageServerLoad } from './$types';
@@ -26,6 +26,7 @@ export const load: PageServerLoad = async ({ params, url }) => {
       id: artifact.id,
       title: artifact.title,
       tags: artifact.tags,
+      pinned: artifact.pinned,
       created_at: artifact.created_at,
       updated_at: artifact.updated_at
     },
@@ -36,6 +37,20 @@ export const load: PageServerLoad = async ({ params, url }) => {
 };
 
 export const actions: Actions = {
+  togglePin: async ({ params }) => {
+    const db = getEnv().DB;
+    if (!db) {
+      return fail(500, { pinError: 'Missing Cloudflare D1 binding (DB).' });
+    }
+
+    const existing = await getArtifact(db, params.id);
+    if (!existing) {
+      error(404, `Artifact "${params.id}" not found.`);
+    }
+
+    const updated = await updateArtifact(db, params.id, { pinned: !existing.pinned });
+    return { pinned: updated?.pinned ?? !existing.pinned };
+  },
   createShare: async ({ params, request, url }) => {
     const db = getEnv().DB;
     if (!db) {

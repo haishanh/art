@@ -24,11 +24,13 @@ export function createTestEnv(): {
     'utf8'
   );
   const migration5 = readFileSync(resolve(process.cwd(), 'migrations/0005_shares.sql'), 'utf8');
+  const migration6 = readFileSync(resolve(process.cwd(), 'migrations/0006_pinned.sql'), 'utf8');
   sqlite.exec(migration1);
   sqlite.exec(migration2);
   sqlite.exec(migration3);
   sqlite.exec(migration4);
   sqlite.exec(migration5);
+  sqlite.exec(migration6);
 
   const db = {
     prepare(query: string) {

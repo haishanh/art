@@ -5,6 +5,7 @@
     ChevronRight,
     Image,
     LogOut,
+    Pin,
     Plus,
     Search,
     Settings,
@@ -174,9 +175,16 @@
     <ul class="artifact-list">
       {#each data.artifacts as artifact (artifact.id)}
         <li class="artifact-item">
-          <a href="/e/{encodeURIComponent(artifact.id)}" class="artifact-title-link">
-            {artifact.title}
-          </a>
+          <div class="artifact-title-row">
+            {#if artifact.pinned}
+              <span class="pin-badge" title="Pinned" aria-label="Pinned">
+                <Pin size={14} strokeWidth={2} aria-hidden="true" />
+              </span>
+            {/if}
+            <a href="/e/{encodeURIComponent(artifact.id)}" class="artifact-title-link">
+              {artifact.title}
+            </a>
+          </div>
           {#if artifact.snippet}
             <p class="artifact-snippet">
               {#each parseSnippet(artifact.snippet) as part, idx (idx)}
@@ -448,6 +456,23 @@
     flex-direction: column;
     gap: 0.4rem;
     padding: 0.85rem 0;
+  }
+
+  .artifact-title-row {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+  }
+
+  .pin-badge {
+    display: inline-flex;
+    align-items: center;
+    color: var(--link);
+    flex-shrink: 0;
+  }
+
+  .pin-badge :global(svg) {
+    fill: currentColor;
   }
 
   .artifact-title-link {

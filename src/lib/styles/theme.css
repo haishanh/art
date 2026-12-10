@@ -131,3 +131,70 @@ samp {
   --pele-font: 'IBM Plex Sans Variable', system-ui, sans-serif;
   --pele-radius: 6px;
 }
+
+@media print {
+  :root,
+  :root[data-theme='dark'] {
+    color-scheme: light;
+    --bg: #ffffff;
+    --text: #111111;
+    --text-muted: #52525b;
+    --text-blockquote: #3f3f46;
+    --border: #d4d4d8;
+    --border-subtle: #e4e4e7;
+    --border-quote: #a1a1aa;
+    --surface: #f4f4f5;
+    --surface-subtle: #fafafa;
+    --tag-text: #3f3f46;
+    --link: #1d4ed8;
+    --code-bg: #f4f4f5;
+    --pre-bg: #f8fafc;
+    --pre-text: #1f2328;
+    --pre-border: #d0d7de;
+  }
+
+  :root[data-theme='dark'] .shiki,
+  :root[data-theme='dark'] .shiki span,
+  :root:not([data-theme='light']) .shiki,
+  :root:not([data-theme='light']) .shiki span {
+    color: inherit !important;
+    background-color: transparent !important;
+  }
+
+  body {
+    background: #ffffff;
+    color: #111111;
+  }
+
+  .theme-toggle,
+  .toc-sidebar,
+  .toc-mobile,
+  .header-nav,
+  .copy-btn,
+  .heading-anchor {
+    display: none !important;
+  }
+
+  .artifact-layout,
+  .artifact-layout.has-toc {
+    display: block !important;
+    max-width: none !important;
+    padding: 0 !important;
+  }
+
+  .markdown-body h1,
+  .markdown-body h2,
+  .markdown-body h3,
+  .markdown-body h4 {
+    break-after: avoid;
+  }
+
+  .markdown-body pre,
+  .markdown-body blockquote,
+  .markdown-body .callout,
+  .markdown-body .mermaid-diagram,
+  .markdown-body img,
+  .markdown-body table {
+    break-inside: avoid;
+  }
+}
