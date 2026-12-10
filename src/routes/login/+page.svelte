@@ -11,7 +11,6 @@
 <main class="auth-shell">
   <section class="auth-card">
     <h1>Sign in</h1>
-    <p class="subtitle">Enter the owner password to continue.</p>
 
     <form method="POST" class="auth-form">
       <input type="hidden" name="next" value={data.next} />
@@ -48,15 +47,9 @@
   }
 
   h1 {
-    margin: 0 0 0.35rem;
+    margin: 0 0 1.5rem;
     font-size: 1.5rem;
     line-height: 1.25;
-  }
-
-  .subtitle {
-    margin: 0 0 1.5rem;
-    font-size: 0.9rem;
-    color: var(--text-muted);
   }
 
   .auth-form {
