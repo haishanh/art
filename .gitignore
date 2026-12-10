@@ -2,7 +2,6 @@
 !.gitignore
 !.github
 !.gemini
-!.pi
 !.vscode
 !.dev.vars.example
 !.oxfmtrc.json
@@ -12,6 +11,10 @@ node_modules
 /build
 
 *.db
+
+# pi
+!.pi
+.pi/npm
 
 # Vite
 vite.config.js.timestamp-*
