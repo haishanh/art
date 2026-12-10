@@ -15,36 +15,29 @@
 </svelte:head>
 
 <main class="error-page">
-  <div class="error-card">
-    <p class="status">{status}</p>
-    <h1>{status === 404 ? 'Not found' : 'Error'}</h1>
+  <p class="status">{status}</p>
+  <h1>{status === 404 ? 'Not found' : 'Error'}</h1>
+  {#if status !== 404 && message}
     <p class="message">{message}</p>
+  {/if}
 
-    {#if !isPublicShare && page.data?.authenticated}
-      <a href="/" class="home-link">
-        <ArrowLeft size={14} strokeWidth={2} aria-hidden="true" />
-        <span>Back to Artifacts</span>
-      </a>
-    {/if}
-  </div>
+  {#if !isPublicShare && page.data?.authenticated}
+    <a href="/" class="home-link">
+      <ArrowLeft size={14} strokeWidth={2} aria-hidden="true" />
+      <span>Back to Artifacts</span>
+    </a>
+  {/if}
 </main>
 
 <style>
   .error-page {
     min-height: 100vh;
     display: flex;
+    flex-direction: column;
     align-items: center;
     justify-content: center;
     padding: 2rem 1.5rem;
     box-sizing: border-box;
-  }
-
-  .error-card {
-    width: 100%;
-    max-width: 440px;
-    padding: 2rem 1.75rem;
-    border: 1px solid var(--border);
-    border-radius: 0.75rem;
     background: var(--surface-subtle);
     text-align: center;
   }
