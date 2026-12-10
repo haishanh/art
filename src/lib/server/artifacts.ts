@@ -259,6 +259,26 @@ export async function createArtifact(
   };
 }
 
+export async function upsertArtifact(
+  db: D1Database,
+  input: { id?: string; title: string; content: string; tags?: string[] }
+): Promise<{ artifact: Artifact; created: boolean }> {
+  if (input.id) {
+    const id = sanitizeId(input.id);
+    const updated = await updateArtifact(db, id, {
+      title: input.title,
+      content: input.content,
+      tags: input.tags
+    });
+    if (updated) {
+      return { artifact: updated, created: false };
+    }
+  }
+
+  const artifact = await createArtifact(db, input);
+  return { artifact, created: true };
+}
+
 export async function updateArtifact(
   db: D1Database,
   id: string,

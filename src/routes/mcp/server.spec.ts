@@ -55,10 +55,27 @@ async function callMcp(body: Record<string, unknown>) {
 }
 
 describe('/mcp markdown artifacts server', () => {
-  it('exposes artifact and image tools without sample tools', async () => {
+  it('exposes server instructions and tool annotations on initialize and tools/list', async () => {
+    const initRes = await callMcp({
+      method: 'initialize',
+      params: {
+        protocolVersion: '2025-03-26',
+        capabilities: {},
+        clientInfo: { name: 'test-client', version: '1.0.0' }
+      }
+    });
+    expect(initRes.status).toBe(200);
+    expect(initRes.body.result.instructions).toContain('patch_artifact');
+    expect(initRes.body.result.instructions).toContain('upsert: true');
+
     const res = await callMcp({ method: 'tools/list' });
     expect(res.status).toBe(200);
-    const toolNames = res.body.result.tools.map((t: { name: string }) => t.name);
+    const tools = res.body.result.tools as Array<{
+      name: string;
+      annotations?: { readOnlyHint?: boolean; destructiveHint?: boolean; idempotentHint?: boolean };
+    }>;
+    const byName = new Map(tools.map((t) => [t.name, t]));
+    const toolNames = tools.map((t) => t.name);
 
     expect(toolNames).toEqual(
       expect.arrayContaining([
@@ -76,6 +93,12 @@ describe('/mcp markdown artifacts server', () => {
     );
     expect(toolNames).not.toContain('add');
     expect(toolNames).not.toContain('greet');
+
+    expect(byName.get('list_artifacts')?.annotations?.readOnlyHint).toBe(true);
+    expect(byName.get('get_artifact')?.annotations?.readOnlyHint).toBe(true);
+    expect(byName.get('delete_artifact')?.annotations?.destructiveHint).toBe(true);
+    expect(byName.get('revoke_share')?.annotations?.destructiveHint).toBe(true);
+    expect(byName.get('update_artifact')?.annotations?.idempotentHint).toBe(true);
   });
 
   it('creates, lists, searches, updates, reads as resource, and deletes markdown artifacts', async () => {
@@ -94,9 +117,47 @@ describe('/mcp markdown artifacts server', () => {
     expect(createdRes.status).toBe(200);
     const created = JSON.parse(createdRes.body.result.content[0].text);
     expect(created.id).toBe('hello-world');
+    expect(created.action).toBe('created');
+    expect(created.content).toBeUndefined();
+    expect(created.content_length).toBe('# Hello\n\nFirst markdown artifact.'.length);
     expect(created.path).toBe('/e/hello-world');
     expect(created.url).toBe('http://localhost:5173/e/hello-world');
     expect(created.tags).toEqual(['notes', 'intro']);
+
+    // Duplicate create without upsert fails; with upsert: true updates in place
+    const dupRes = await callMcp({
+      method: 'tools/call',
+      params: {
+        name: 'create_artifact',
+        arguments: {
+          id: 'hello-world',
+          title: 'Hello World',
+          content: 'Duplicate'
+        }
+      }
+    });
+    expect(dupRes.body.result.isError).toBe(true);
+
+    const upsertRes = await callMcp({
+      method: 'tools/call',
+      params: {
+        name: 'create_artifact',
+        arguments: {
+          id: 'Hello World',
+          title: 'Hello World Upserted',
+          content: '## Upserted body',
+          tags: ['notes', 'intro'],
+          upsert: true
+        }
+      }
+    });
+    expect(upsertRes.status).toBe(200);
+    const upserted = JSON.parse(upsertRes.body.result.content[0].text);
+    expect(upserted.id).toBe('hello-world');
+    expect(upserted.action).toBe('updated');
+    expect(upserted.title).toBe('Hello World Upserted');
+    expect(upserted.content).toBeUndefined();
+    expect(upserted.content_length).toBe('## Upserted body'.length);
 
     const listByTag = await callMcp({
       method: 'tools/call',
@@ -118,7 +179,8 @@ describe('/mcp markdown artifacts server', () => {
       }
     });
     const updated = JSON.parse(updatedRes.body.result.content[0].text);
-    expect(updated.content).toContain('Hello Updated');
+    expect(updated.content).toBeUndefined();
+    expect(updated.content_length).toBe('# Hello Updated\n\nEdited body.'.length);
     expect(updated.url).toBe('http://localhost:5173/e/hello-world');
 
     const resourceRes = await callMcp({
