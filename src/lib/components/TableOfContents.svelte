@@ -11,8 +11,26 @@
   let minDepth = $derived(items.length > 0 ? Math.min(...items.map((item) => item.depth)) : 2);
   let activeId = $state<string>('');
 
+  function keepActiveVisible(nav: HTMLElement, id: string) {
+    const container = nav.closest<HTMLElement>('.toc-sidebar');
+    if (!container || container.scrollHeight <= container.clientHeight) return;
+
+    const link = nav.querySelector<HTMLAnchorElement>(`a[href="#${CSS.escape(id)}"]`);
+    if (!link) return;
+
+    const containerRect = container.getBoundingClientRect();
+    const linkRect = link.getBoundingClientRect();
+    const margin = 48;
+
+    if (linkRect.top < containerRect.top + margin) {
+      container.scrollTop -= containerRect.top + margin - linkRect.top;
+    } else if (linkRect.bottom > containerRect.bottom - margin) {
+      container.scrollTop += linkRect.bottom - (containerRect.bottom - margin);
+    }
+  }
+
   function trackActiveHeadings(tocItems: TocItem[]): Attachment<HTMLElement> {
-    return () => {
+    return (nav) => {
       if (tocItems.length === 0) return;
 
       const headings = tocItems
@@ -22,6 +40,12 @@
       if (headings.length === 0) return;
 
       activeId = headings[0].id;
+
+      const setActive = (nextId: string) => {
+        if (nextId === activeId) return;
+        activeId = nextId;
+        keepActiveVisible(nav, nextId);
+      };
 
       const visible: Record<string, boolean> = {};
       const observer = new IntersectionObserver(
@@ -36,7 +60,7 @@
 
           const firstVisible = tocItems.find((item) => visible[item.id]);
           if (firstVisible) {
-            activeId = firstVisible.id;
+            setActive(firstVisible.id);
             return;
           }
 
@@ -46,7 +70,7 @@
               current = heading.id;
             }
           }
-          activeId = current;
+          setActive(current);
         },
         {
           rootMargin: '-64px 0px -70% 0px',
@@ -69,13 +93,18 @@
   <nav class="toc" aria-label="Table of contents" {@attach trackActiveHeadings(items)}>
     <ul class="toc-list">
       {#each items as item (item.id)}
-        <li class="toc-item" style:--level={item.depth - minDepth}>
+        <li
+          class="toc-item"
+          data-top-level={item.depth === minDepth ? '' : undefined}
+          style:--level={item.depth - minDepth}
+        >
           <a
             href="#{item.id}"
+            title={item.text}
             class={['toc-link', activeId === item.id && 'active']}
             aria-current={activeId === item.id ? 'location' : undefined}
           >
-            {item.text}
+            <span class="toc-label">{item.text}</span>
           </a>
         </li>
       {/each}
@@ -85,8 +114,8 @@
 
 <style>
   .toc {
-    font-size: 0.85rem;
-    line-height: 1.45;
+    font-size: 0.8rem;
+    line-height: 1.4;
   }
 
   .toc-list {
@@ -100,16 +129,36 @@
     margin: 0;
   }
 
+  .toc-item[data-top-level]:not(:first-child) {
+    margin-top: 0.25rem;
+  }
+
   .toc-link {
     display: block;
-    padding: 0.3rem 0 0.3rem calc(0.85rem + var(--level, 0) * 0.75rem);
+    padding: 0.26rem 0 0.26rem calc(0.85rem + var(--level, 0) * 0.7rem);
     margin-left: -1px;
     border-left: 2px solid transparent;
     color: var(--text-muted);
+    opacity: 0.72;
     text-decoration: none;
     transition:
       color 120ms ease,
-      border-color 120ms ease;
+      border-color 120ms ease,
+      opacity 160ms ease;
+  }
+
+  .toc:hover .toc-link,
+  .toc:focus-within .toc-link {
+    opacity: 1;
+  }
+
+  .toc-label {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    overflow: hidden;
+    overflow-wrap: anywhere;
   }
 
   .toc-link:hover,
@@ -119,6 +168,7 @@
 
   .toc-link.active {
     color: var(--text);
+    opacity: 1;
     font-weight: 500;
     border-left-color: var(--text);
   }

@@ -64,6 +64,7 @@
       line-height: 1.3;
       letter-spacing: -0.015em;
       scroll-margin-top: 2rem;
+      overflow-wrap: anywhere;
     }
 
     h1 .heading-anchor,
@@ -132,6 +133,10 @@
       background: var(--code-bg);
       padding: 0.15em 0.35em;
       border-radius: 0.25rem;
+    }
+
+    :not(pre) > code {
+      overflow-wrap: anywhere;
     }
 
     .code-block {

@@ -66,22 +66,22 @@
     width: 100%;
     position: sticky;
     top: 2.5rem;
-    min-height: calc(100vh - 5rem);
     max-height: calc(100vh - 5rem);
+    overflow-x: hidden;
     overflow-y: auto;
-    padding-left: 0.75rem;
+    padding: 0 0.75rem 2rem;
+    box-sizing: border-box;
+    scrollbar-width: thin;
+    scrollbar-color: transparent transparent;
+  }
+
+  .artifact-layout.has-toc .toc-sidebar:hover,
+  .artifact-layout.has-toc .toc-sidebar:focus-within {
+    scrollbar-color: var(--border) transparent;
   }
 
   .artifact-layout.has-toc .toc-sidebar > :global(.toc) {
-    margin-left: auto;
-    max-width: 240px;
-    opacity: 0.35;
-    transition: opacity 200ms ease;
-  }
-
-  .artifact-layout.has-toc .toc-sidebar:hover > :global(.toc),
-  .artifact-layout.has-toc .toc-sidebar:focus-within > :global(.toc) {
-    opacity: 1;
+    max-width: 248px;
   }
 
   .artifact-layout.has-toc .artifact-body {
