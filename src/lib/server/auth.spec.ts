@@ -32,6 +32,7 @@ import {
   verifyOwnerPassword
 } from './auth';
 import { handle } from '../../hooks.server';
+import { load as appLayoutLoad } from '../../routes/(app)/+layout.server';
 import { checkLoginRateLimit, clearLoginFailures, recordLoginFailure } from './rate-limit';
 
 let env: ReturnType<typeof createTestEnv>;
@@ -161,22 +162,26 @@ describe('auth & OAuth 2.1', () => {
   it('enforces auth in hooks.server.ts for /mcp, /images, and pages', async () => {
     const resolve = vi.fn(async () => new Response('ok', { status: 200 }));
 
-    function makeEvent(urlStr: string, opts: { cookie?: string; bearer?: string } = {}) {
+    function makeEvent(
+      urlStr: string,
+      opts: { cookie?: string; bearer?: string; method?: string; routeId?: string | null } = {}
+    ) {
       const headers = new Headers();
       if (opts.bearer) headers.set('authorization', `Bearer ${opts.bearer}`);
       return {
         url: new URL(urlStr),
-        request: new Request(urlStr, { headers }),
+        request: new Request(urlStr, { method: opts.method ?? 'GET', headers }),
         cookies: {
           get: (name: string) => (name === SESSION_COOKIE_NAME ? opts.cookie : undefined)
         },
+        route: { id: opts.routeId === undefined ? null : opts.routeId },
         locals: {} as App.Locals
       } as unknown as Parameters<typeof handle>[0]['event'];
     }
 
     // 1. Unauthenticated /mcp -> 401 with WWW-Authenticate resource_metadata
     const mcpUnauth = await handle({
-      event: makeEvent('https://art.hs.workers.dev/mcp'),
+      event: makeEvent('https://art.hs.workers.dev/mcp', { routeId: '/mcp' }),
       resolve
     });
     expect(mcpUnauth.status).toBe(401);
@@ -184,13 +189,61 @@ describe('auth & OAuth 2.1', () => {
       'resource_metadata="https://art.hs.workers.dev/.well-known/oauth-protected-resource/mcp"'
     );
 
-    // 2. Unauthenticated page -> 303 redirect to /login?next=...
+    // 2. Unauthenticated page GET -> does not redirect to /login; delegates to SvelteKit (+layout.server throws 404)
+    const pageUnauthEvent = makeEvent('https://art.hs.workers.dev/e/doc-1', {
+      routeId: '/(app)/e/[id]'
+    });
     const pageUnauth = await handle({
-      event: makeEvent('https://art.hs.workers.dev/e/doc-1'),
+      event: pageUnauthEvent,
       resolve
     });
-    expect(pageUnauth.status).toBe(303);
-    expect(pageUnauth.headers.get('location')).toBe('/login?next=%2Fe%2Fdoc-1');
+    expect(pageUnauth.status).toBe(200);
+    expect(pageUnauth.headers.get('location')).toBeNull();
+    expect(pageUnauthEvent.locals.authenticated).toBe(false);
+    await expect(async () =>
+      appLayoutLoad({
+        locals: pageUnauthEvent.locals
+      } as unknown as Parameters<typeof appLayoutLoad>[0])
+    ).rejects.toMatchObject({ status: 404 });
+
+    // 2b. Unauthenticated page POST & non-page .md endpoint -> 404 directly
+    const postUnauth = await handle({
+      event: makeEvent('https://art.hs.workers.dev/new', {
+        method: 'POST',
+        routeId: '/(app)/new'
+      }),
+      resolve
+    });
+    expect(postUnauth.status).toBe(404);
+
+    const mdUnauth = await handle({
+      event: makeEvent('https://art.hs.workers.dev/e/doc-1.md', {
+        routeId: '/e/[id].md'
+      }),
+      resolve
+    });
+    expect(mdUnauth.status).toBe(404);
+
+    // 2c. Unauthenticated /oauth/authorize -> still 303 redirect to /login?next=... for MCP OAuth flow
+    const oauthUnauth = await handle({
+      event: makeEvent('https://art.hs.workers.dev/oauth/authorize?client_id=abc', {
+        routeId: '/oauth/authorize'
+      }),
+      resolve
+    });
+    expect(oauthUnauth.status).toBe(303);
+    expect(oauthUnauth.headers.get('location')).toBe(
+      '/login?next=%2Foauth%2Fauthorize%3Fclient_id%3Dabc'
+    );
+
+    // 2d. Unauthenticated /api/* -> 401 JSON
+    const apiUnauth = await handle({
+      event: makeEvent('https://art.hs.workers.dev/api/search', {
+        routeId: '/api/search'
+      }),
+      resolve
+    });
+    expect(apiUnauth.status).toBe(401);
 
     // 3. Unauthenticated /images -> 401
     const imgUnauth = await handle({

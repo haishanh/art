@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
 import { getArtifact } from '#lib/server/artifacts.ts';
-import { createTestEnv } from '../../../mcp/test-env';
+import { createTestEnv } from '../../../../mcp/test-env';
 
 const mockEnv: { DB?: D1Database; IMAGES?: R2Bucket } = {};
 

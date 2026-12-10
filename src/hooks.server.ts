@@ -116,12 +116,22 @@ export const handle: Handle = async ({ event, resolve }) => {
         headers: { 'content-type': 'application/json' }
       });
     }
+  } else if (pathname === '/oauth/authorize') {
+    if (!hasSession) {
+      const next = encodeURIComponent(pathname + url.search);
+      return new Response(null, {
+        status: 303,
+        headers: { location: `/login?next=${next}` }
+      });
+    }
   } else if (!isPublicPath(pathname) && !hasSession) {
-    const next = encodeURIComponent(pathname + url.search);
-    return new Response(null, {
-      status: 303,
-      headers: { location: `/login?next=${next}` }
-    });
+    const isAppPageGet =
+      (request.method === 'GET' || request.method === 'HEAD') &&
+      (!event.route?.id || event.route.id === '/(app)' || event.route.id.startsWith('/(app)/'));
+
+    if (!isAppPageGet) {
+      return new Response('Not found', { status: 404 });
+    }
   }
 
   const response = await resolve(event, {
