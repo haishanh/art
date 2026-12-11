@@ -12,6 +12,15 @@
       return null;
     }
   });
+
+  let isLoopbackRedirect = $derived.by(() => {
+    try {
+      const host = new URL(data.params.redirect_uri).hostname.toLowerCase();
+      return host === 'localhost' || host === '127.0.0.1' || host === '[::1]';
+    } catch {
+      return false;
+    }
+  });
 </script>
 
 <svelte:head>
@@ -64,6 +73,13 @@
         </div>
       {/if}
     </div>
+
+    {#if isLoopbackRedirect}
+      <p class="loopback-note">
+        If your client runs on another machine or without a local browser, approving may show a
+        connection error. Copy the resulting URL from the address bar and paste it into your client.
+      </p>
+    {/if}
 
     <form method="POST" class="actions">
       <input type="hidden" name="response_type" value="code" />
@@ -187,6 +203,13 @@
     padding: 0.15rem 0.5rem;
     border-radius: 9999px;
     background: var(--surface);
+  }
+
+  .loopback-note {
+    margin: 0 0 1.25rem;
+    font-size: 0.8rem;
+    line-height: 1.5;
+    color: var(--text-muted);
   }
 
   .actions {
