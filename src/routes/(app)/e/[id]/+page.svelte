@@ -224,7 +224,12 @@
                           {share.url}
                         </a>
                         <span class="share-meta">
-                          <LocalTime iso={share.created_at} prefix="Captured " />
+                          {share.views.total}
+                          {share.views.total === 1 ? 'view' : 'views'}
+                          {#if share.views.total > 0}
+                            ({share.views.last_7d} in 7d)
+                          {/if}
+                          · <LocalTime iso={share.created_at} prefix="Captured " />
                           {#if share.expires_at}
                             · <LocalTime iso={share.expires_at} prefix="Expires " />
                           {/if}

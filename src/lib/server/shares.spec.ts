@@ -4,7 +4,9 @@ import {
   createArtifactShare,
   extractImageKeys,
   getActiveShare,
+  isLikelyBotUserAgent,
   listShares,
+  recordShareView,
   revokeShare,
   rewriteShareImagePaths
 } from './shares.ts';
@@ -127,5 +129,51 @@ describe('artifact public snapshot shares', () => {
 
     const listed = await listShares(env.db, 'https://art.example', { artifactId: 'exp-doc' });
     expect(listed.map((s) => s.token)).toEqual([active.token]);
+  });
+
+  it('buckets share views by UTC day and aggregates total, 7d, and 30d counts', async () => {
+    const env = createTestEnv();
+    await createArtifact(env.db, {
+      id: 'analytics-doc',
+      title: 'Analytics Doc',
+      content: 'Hello'
+    });
+
+    const share = await createArtifactShare(env.db, 'analytics-doc', 'https://art.example');
+    const now = new Date('2026-12-11T12:00:00.000Z');
+    const daysAgo = (n: number) => new Date(now.getTime() - n * 24 * 60 * 60 * 1000);
+
+    // 2 views today, 1 view 5 days ago (within 7d), 3 views 15 days ago (within 30d), 1 view 45 days ago (older)
+    await recordShareView(env.db, share.token, now);
+    await recordShareView(env.db, share.token, now);
+    await recordShareView(env.db, share.token, daysAgo(5));
+    await recordShareView(env.db, share.token, daysAgo(15));
+    await recordShareView(env.db, share.token, daysAgo(15));
+    await recordShareView(env.db, share.token, daysAgo(15));
+    await recordShareView(env.db, share.token, daysAgo(45));
+
+    const listed = await listShares(env.db, 'https://art.example', {
+      artifactId: 'analytics-doc',
+      now
+    });
+    expect(listed).toHaveLength(1);
+    expect(listed[0].views).toEqual({
+      total: 7,
+      last_7d: 3,
+      last_30d: 6,
+      last_viewed_day: '2026-12-11'
+    });
+  });
+
+  it('identifies common preview bots and crawlers without blocking normal browsers', () => {
+    expect(isLikelyBotUserAgent('Slackbot-LinkExpanding 1.0')).toBe(true);
+    expect(isLikelyBotUserAgent('TelegramBot (like TwitterBot)')).toBe(true);
+    expect(isLikelyBotUserAgent('curl/8.7.1')).toBe(true);
+    expect(
+      isLikelyBotUserAgent(
+        'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36'
+      )
+    ).toBe(false);
+    expect(isLikelyBotUserAgent(null)).toBe(false);
   });
 });

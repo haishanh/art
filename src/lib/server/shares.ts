@@ -13,6 +13,20 @@ interface ShareRow {
   revoked_at: string | null;
 }
 
+export interface ShareViewStats {
+  total: number;
+  last_7d: number;
+  last_30d: number;
+  last_viewed_day: string | null;
+}
+
+interface ShareRowWithViews extends Omit<ShareRow, 'content'> {
+  views_total?: number | null;
+  views_7d?: number | null;
+  views_30d?: number | null;
+  last_viewed_day?: string | null;
+}
+
 export interface ShareSummary {
   token: string;
   path: string;
@@ -23,6 +37,46 @@ export interface ShareSummary {
   image_keys: string[];
   created_at: string;
   expires_at: string | null;
+  views: ShareViewStats;
+}
+
+const ZERO_VIEWS: ShareViewStats = {
+  total: 0,
+  last_7d: 0,
+  last_30d: 0,
+  last_viewed_day: null
+};
+
+const BOT_UA_PATTERN =
+  /bot|crawler|spider|slurp|preview|fetch|curl|wget|python-requests|go-http-client|headlesschrome|slackbot|telegrambot|whatsapp|discordbot|twitterbot|facebookexternalhit|linkedinbot|applebot|googlebot|bingbot|duckduckbot|yandexbot|baiduspider|embedly|unfurl/i;
+
+export function isLikelyBotUserAgent(userAgent: string | null): boolean {
+  if (!userAgent) return false;
+  return BOT_UA_PATTERN.test(userAgent);
+}
+
+function utcDayString(date: Date): string {
+  return date.toISOString().slice(0, 10);
+}
+
+function utcDayDaysAgo(now: Date, daysAgo: number): string {
+  return utcDayString(new Date(now.getTime() - daysAgo * 24 * 60 * 60 * 1000));
+}
+
+export async function recordShareView(
+  db: D1Database,
+  token: string,
+  now = new Date()
+): Promise<void> {
+  const day = utcDayString(now);
+  await db
+    .prepare(
+      `INSERT INTO share_views_daily (token, day, views)
+       VALUES (?, ?, 1)
+       ON CONFLICT(token, day) DO UPDATE SET views = views + 1`
+    )
+    .bind(token, day)
+    .run();
 }
 
 export interface ArtifactShare extends ShareSummary {
@@ -68,7 +122,7 @@ export function rewriteShareImagePaths(
   return rewritten;
 }
 
-function toShareSummary(row: Omit<ShareRow, 'content'>, origin: string): ShareSummary {
+function toShareSummary(row: ShareRowWithViews, origin: string): ShareSummary {
   const path = `/s/${encodeURIComponent(row.token)}`;
   return {
     token: row.token,
@@ -79,7 +133,13 @@ function toShareSummary(row: Omit<ShareRow, 'content'>, origin: string): ShareSu
     tags: parseJsonStringArray(row.tags),
     image_keys: parseJsonStringArray(row.image_keys),
     created_at: row.created_at,
-    expires_at: row.expires_at
+    expires_at: row.expires_at,
+    views: {
+      total: Number(row.views_total ?? 0),
+      last_7d: Number(row.views_7d ?? 0),
+      last_30d: Number(row.views_30d ?? 0),
+      last_viewed_day: row.last_viewed_day ?? null
+    }
   };
 }
 
@@ -137,7 +197,8 @@ export async function createArtifactShare(
     tags: artifact.tags,
     image_keys: imageKeys,
     created_at,
-    expires_at
+    expires_at,
+    views: { ...ZERO_VIEWS }
   };
 }
 
@@ -167,28 +228,51 @@ export async function getActiveShare(
 export async function listShares(
   db: D1Database,
   origin: string,
-  options: { artifactId?: string } = {}
+  options: { artifactId?: string; now?: Date } = {}
 ): Promise<ShareSummary[]> {
-  const now = new Date().toISOString();
+  const nowDate = options.now ?? new Date();
+  const now = nowDate.toISOString();
+  const since7d = utcDayDaysAgo(nowDate, 6);
+  const since30d = utcDayDaysAgo(nowDate, 29);
+
+  const selectCols = `s.token, s.artifact_id, s.title, s.tags, s.image_keys, s.created_at, s.expires_at, s.revoked_at,
+    COALESCE(v.views_total, 0) AS views_total,
+    COALESCE(v.views_7d, 0) AS views_7d,
+    COALESCE(v.views_30d, 0) AS views_30d,
+    v.last_viewed_day AS last_viewed_day`;
+
+  const viewsJoin = `LEFT JOIN (
+    SELECT
+      token,
+      SUM(views) AS views_total,
+      SUM(CASE WHEN day >= ? THEN views ELSE 0 END) AS views_7d,
+      SUM(CASE WHEN day >= ? THEN views ELSE 0 END) AS views_30d,
+      MAX(day) AS last_viewed_day
+    FROM share_views_daily
+    GROUP BY token
+  ) v ON v.token = s.token`;
+
   const { results } = options.artifactId
     ? await db
         .prepare(
-          `SELECT token, artifact_id, title, tags, image_keys, created_at, expires_at, revoked_at
-           FROM artifact_shares
-           WHERE artifact_id = ? AND revoked_at IS NULL AND (expires_at IS NULL OR expires_at > ?)
-           ORDER BY created_at DESC`
+          `SELECT ${selectCols}
+           FROM artifact_shares s
+           ${viewsJoin}
+           WHERE s.artifact_id = ? AND s.revoked_at IS NULL AND (s.expires_at IS NULL OR s.expires_at > ?)
+           ORDER BY s.created_at DESC`
         )
-        .bind(options.artifactId, now)
-        .all<Omit<ShareRow, 'content'>>()
+        .bind(since7d, since30d, options.artifactId, now)
+        .all<ShareRowWithViews>()
     : await db
         .prepare(
-          `SELECT token, artifact_id, title, tags, image_keys, created_at, expires_at, revoked_at
-           FROM artifact_shares
-           WHERE revoked_at IS NULL AND (expires_at IS NULL OR expires_at > ?)
-           ORDER BY created_at DESC`
+          `SELECT ${selectCols}
+           FROM artifact_shares s
+           ${viewsJoin}
+           WHERE s.revoked_at IS NULL AND (s.expires_at IS NULL OR s.expires_at > ?)
+           ORDER BY s.created_at DESC`
         )
-        .bind(now)
-        .all<Omit<ShareRow, 'content'>>();
+        .bind(since7d, since30d, now)
+        .all<ShareRowWithViews>();
 
   return results.map((row) => toShareSummary(row, origin));
 }

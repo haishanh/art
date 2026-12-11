@@ -1,10 +1,15 @@
 import { error } from '@sveltejs/kit';
 import { getEnv } from '#lib/server/cf-env.ts';
 import { renderMarkdown } from '#lib/server/markdown.ts';
-import { getActiveShare, rewriteShareImagePaths } from '#lib/server/shares.ts';
+import {
+  getActiveShare,
+  isLikelyBotUserAgent,
+  recordShareView,
+  rewriteShareImagePaths
+} from '#lib/server/shares.ts';
 import type { PageServerLoad } from './$types';
 
-export const load: PageServerLoad = async ({ params, url }) => {
+export const load: PageServerLoad = async ({ params, url, request, locals, platform }) => {
   const db = getEnv().DB;
   if (!db) {
     error(500, 'Missing Cloudflare D1 binding (DB).');
@@ -13,6 +18,15 @@ export const load: PageServerLoad = async ({ params, url }) => {
   const share = await getActiveShare(db, params.token, url.origin);
   if (!share) {
     error(404, 'Shared snapshot not found or expired.');
+  }
+
+  if (!locals.authenticated && !isLikelyBotUserAgent(request.headers.get('user-agent'))) {
+    const trackPromise = recordShareView(db, share.token).catch(() => {});
+    if (platform?.ctx?.waitUntil) {
+      platform.ctx.waitUntil(trackPromise);
+    } else {
+      await trackPromise;
+    }
   }
 
   const rewritten = rewriteShareImagePaths(share.content, share.token, share.image_keys);

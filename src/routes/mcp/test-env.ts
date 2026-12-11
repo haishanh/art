@@ -26,6 +26,10 @@ export function createTestEnv(): {
   const migration5 = readFileSync(resolve(process.cwd(), 'migrations/0005_shares.sql'), 'utf8');
   const migration6 = readFileSync(resolve(process.cwd(), 'migrations/0006_pinned.sql'), 'utf8');
   const migration7 = readFileSync(resolve(process.cwd(), 'migrations/0007_revisions.sql'), 'utf8');
+  const migration8 = readFileSync(
+    resolve(process.cwd(), 'migrations/0008_share_views.sql'),
+    'utf8'
+  );
   sqlite.exec(migration1);
   sqlite.exec(migration2);
   sqlite.exec(migration3);
@@ -33,6 +37,7 @@ export function createTestEnv(): {
   sqlite.exec(migration5);
   sqlite.exec(migration6);
   sqlite.exec(migration7);
+  sqlite.exec(migration8);
 
   const db = {
     prepare(query: string) {

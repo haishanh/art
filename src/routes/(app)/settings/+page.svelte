@@ -128,6 +128,14 @@
                 <code class="id-chip">{share.token.slice(0, 8)}</code>
               </div>
               <div class="item-meta">
+                <span>
+                  {share.views.total}
+                  {share.views.total === 1 ? 'view' : 'views'}
+                  {#if share.views.total > 0}
+                    ({share.views.last_7d} in 7d · {share.views.last_30d} in 30d)
+                  {/if}
+                </span>
+                <span>·</span>
                 <LocalTime iso={share.created_at} prefix="Captured " />
                 {#if share.expires_at}
                   <span>·</span>
