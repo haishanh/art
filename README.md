@@ -18,6 +18,8 @@ A personal, single-owner markdown artifact store and Streamable HTTP **MCP serve
    pnpm dev
    ```
 
+3. Open `http://localhost:5173/login` to sign in (unauthenticated page visits intentionally return `404`).
+
 ## Commands
 
 ```sh
