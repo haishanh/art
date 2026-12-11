@@ -31,6 +31,8 @@ export interface OAuthClient {
   client_id: string;
   client_name: string;
   redirect_uris: string[];
+  logo_uri?: string;
+  client_uri?: string;
 }
 
 export interface TokenResponse {
@@ -325,6 +327,19 @@ export async function registerOAuthClient(
   return { client_id, client_name, redirect_uris };
 }
 
+function sanitizeHttpsUrl(raw: unknown): string | undefined {
+  if (typeof raw !== 'string') return undefined;
+  const trimmed = raw.trim();
+  if (!trimmed || trimmed.length > 2048) return undefined;
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol !== 'https:') return undefined;
+    return parsed.toString();
+  } catch {
+    return undefined;
+  }
+}
+
 export async function resolveOAuthClient(
   db: D1Database,
   clientId: string
@@ -357,6 +372,8 @@ export async function resolveOAuthClient(
     const doc = (await response.json()) as {
       client_id?: unknown;
       client_name?: unknown;
+      logo_uri?: unknown;
+      client_uri?: unknown;
       redirect_uris?: unknown;
     };
 
@@ -369,13 +386,18 @@ export async function resolveOAuthClient(
     );
     if (redirect_uris.length === 0) return null;
 
+    const logo_uri = sanitizeHttpsUrl(doc.logo_uri);
+    const client_uri = sanitizeHttpsUrl(doc.client_uri);
+
     return {
       client_id: clientId,
       client_name:
         typeof doc.client_name === 'string' && doc.client_name.trim()
           ? doc.client_name.trim().slice(0, 120)
           : url.hostname,
-      redirect_uris
+      redirect_uris,
+      ...(logo_uri ? { logo_uri } : {}),
+      ...(client_uri ? { client_uri } : {})
     };
   } catch {
     return null;

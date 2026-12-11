@@ -23,6 +23,7 @@ import {
   listActiveSessions,
   pruneExpiredAuthRows,
   registerOAuthClient,
+  resolveOAuthClient,
   revokeToken,
   revokeTokenByHash,
   sanitizeNextPath,
@@ -478,5 +479,57 @@ describe('auth & OAuth 2.1', () => {
     );
     expect(isRedirectUriAllowedForClient('https://app.example:8443/cb', registered)).toBe(false);
     expect(isRedirectUriAllowedForClient('https://evil.example/cb', registered)).toBe(false);
+  });
+
+  it('resolves client_name, logo_uri, and client_uri from CIMD metadata and ignores non-HTTPS URIs', async () => {
+    const clientId = 'https://opencode.ai/oauth/opencode/client.json';
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          client_id: clientId,
+          client_name: 'opencode',
+          client_uri: 'https://opencode.ai',
+          logo_uri: 'https://opencode.ai/web-app-manifest-512x512.png',
+          redirect_uris: ['http://127.0.0.1/callback']
+        }),
+        { status: 200, headers: { 'content-type': 'application/json' } }
+      )
+    );
+
+    try {
+      const client = await resolveOAuthClient(env.db, clientId);
+      expect(client).toEqual({
+        client_id: clientId,
+        client_name: 'opencode',
+        client_uri: 'https://opencode.ai/',
+        logo_uri: 'https://opencode.ai/web-app-manifest-512x512.png',
+        redirect_uris: ['http://127.0.0.1/callback']
+      });
+    } finally {
+      fetchSpy.mockRestore();
+    }
+
+    const unsafeClientId = 'https://pi.dev/oauth/test/client.json';
+    const unsafeSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          client_id: unsafeClientId,
+          client_name: 'pi',
+          client_uri: 'http://pi.dev',
+          logo_uri: 'javascript:alert(1)',
+          redirect_uris: ['http://127.0.0.1/callback']
+        }),
+        { status: 200, headers: { 'content-type': 'application/json' } }
+      )
+    );
+
+    try {
+      const client = await resolveOAuthClient(env.db, unsafeClientId);
+      expect(client?.client_name).toBe('pi');
+      expect(client?.logo_uri).toBeUndefined();
+      expect(client?.client_uri).toBeUndefined();
+    } finally {
+      unsafeSpy.mockRestore();
+    }
   });
 });

@@ -2,15 +2,48 @@
   import type { PageProps } from './$types';
 
   let { data }: PageProps = $props();
+  let logoFailed = $state(false);
+
+  let clientHost = $derived.by(() => {
+    if (!data.clientUri) return null;
+    try {
+      return new URL(data.clientUri).hostname;
+    } catch {
+      return null;
+    }
+  });
 </script>
 
 <svelte:head>
   <title>Authorize {data.clientName}</title>
+  <meta name="robots" content="noindex, nofollow" />
 </svelte:head>
 
 <main class="auth-shell">
   <section class="auth-card">
-    <h1>Authorize {data.clientName}</h1>
+    <div class="client-header">
+      {#if data.logoUri && !logoFailed}
+        <img
+          src={data.logoUri}
+          alt=""
+          class="client-logo"
+          width="40"
+          height="40"
+          referrerpolicy="no-referrer"
+          onerror={() => {
+            logoFailed = true;
+          }}
+        />
+      {/if}
+      <div class="client-heading">
+        <h1>Authorize {data.clientName}</h1>
+        {#if data.clientUri && clientHost}
+          <a href={data.clientUri} target="_blank" rel="noopener noreferrer" class="client-uri">
+            {clientHost}
+          </a>
+        {/if}
+      </div>
+    </div>
     <p class="subtitle">
       <strong>{data.clientName}</strong> is requesting access to your markdown artifacts MCP server.
     </p>
@@ -65,10 +98,47 @@
     background: var(--surface-subtle);
   }
 
+  .client-header {
+    display: flex;
+    align-items: center;
+    gap: 0.85rem;
+    margin-bottom: 0.65rem;
+  }
+
+  .client-logo {
+    width: 40px;
+    height: 40px;
+    flex-shrink: 0;
+    object-fit: contain;
+    border: 1px solid var(--border);
+    border-radius: 0.6rem;
+    background: var(--bg);
+    padding: 4px;
+    box-sizing: border-box;
+  }
+
+  .client-heading {
+    min-width: 0;
+  }
+
   h1 {
-    margin: 0 0 0.5rem;
-    font-size: 1.4rem;
-    line-height: 1.3;
+    margin: 0;
+    font-size: 1.35rem;
+    line-height: 1.25;
+  }
+
+  .client-uri {
+    display: inline-block;
+    margin-top: 0.15rem;
+    font-size: 0.8rem;
+    color: var(--text-muted);
+    text-decoration: none;
+  }
+
+  .client-uri:hover,
+  .client-uri:focus-visible {
+    color: var(--link);
+    text-decoration: underline;
   }
 
   .subtitle {

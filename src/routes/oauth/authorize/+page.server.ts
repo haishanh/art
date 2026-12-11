@@ -23,7 +23,12 @@ async function validateAuthorizeParams(
   db: D1Database,
   origin: string,
   get: (name: string) => string | null
-): Promise<{ clientName: string; params: AuthorizeParams }> {
+): Promise<{
+  clientName: string;
+  logoUri: string | null;
+  clientUri: string | null;
+  params: AuthorizeParams;
+}> {
   const response_type = get('response_type') ?? '';
   const client_id = get('client_id') ?? '';
   const redirect_uri = get('redirect_uri') ?? '';
@@ -62,6 +67,8 @@ async function validateAuthorizeParams(
 
   return {
     clientName: client.client_name,
+    logoUri: client.logo_uri ?? null,
+    clientUri: client.client_uri ?? null,
     params: {
       client_id,
       redirect_uri,
@@ -80,12 +87,16 @@ export const load: PageServerLoad = async ({ url }) => {
     error(500, 'Missing DB binding.');
   }
 
-  const { clientName, params } = await validateAuthorizeParams(db, url.origin, (k) =>
-    url.searchParams.get(k)
+  const { clientName, logoUri, clientUri, params } = await validateAuthorizeParams(
+    db,
+    url.origin,
+    (k) => url.searchParams.get(k)
   );
 
   return {
     clientName,
+    logoUri,
+    clientUri,
     params,
     scopes: params.scope.split(/\s+/).filter(Boolean)
   };
