@@ -582,28 +582,6 @@ export function createMcpServer({ db, images, origin }: McpServerContext): McpSe
   );
 
   server.registerResource(
-    'artifacts-list',
-    'artifact://list',
-    {
-      title: 'Markdown Artifacts List',
-      description: 'JSON list of all markdown artifacts stored in D1.',
-      mimeType: 'application/json'
-    },
-    async (uri) => {
-      const artifacts = await listArtifacts(db);
-      return {
-        contents: [
-          {
-            uri: uri.href,
-            mimeType: 'application/json',
-            text: JSON.stringify(artifacts, null, 2)
-          }
-        ]
-      };
-    }
-  );
-
-  server.registerResource(
     'artifact',
     new ResourceTemplate('artifact://{id}', {
       list: async () => {
