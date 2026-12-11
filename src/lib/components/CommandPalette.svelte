@@ -132,7 +132,7 @@
         <Command.List class="art-palette-results">
           <Command.Viewport>
             {#if query.trim() === ''}
-              <Command.Group>
+              <Command.Group class="art-palette-group">
                 <Command.GroupHeading class="art-palette-heading">Actions</Command.GroupHeading>
                 <Command.GroupItems>
                   {#each QUICK_ACTIONS as item (item.key)}
@@ -161,7 +161,7 @@
             {/if}
 
             {#if artifactItems.length > 0}
-              <Command.Group>
+              <Command.Group class="art-palette-group">
                 <Command.GroupHeading class="art-palette-heading">
                   {query.trim() === '' ? 'Recent artifacts' : 'Artifacts'}
                 </Command.GroupHeading>
@@ -212,8 +212,8 @@
     position: fixed;
     inset: 0;
     z-index: 100;
-    background: rgba(0, 0, 0, 0.45);
-    backdrop-filter: blur(2px);
+    background: rgba(0, 0, 0, 0.55);
+    backdrop-filter: blur(4px);
   }
 
   :global(.art-palette-dialog) {
@@ -222,12 +222,15 @@
     left: 50%;
     transform: translateX(-50%);
     z-index: 101;
-    width: min(560px, calc(100vw - 2rem));
+    width: min(580px, calc(100vw - 2rem));
+    box-sizing: border-box;
     border: 1px solid var(--border);
-    border-radius: 0.75rem;
+    border-radius: 0.85rem;
     background: var(--bg);
     color: var(--text);
-    box-shadow: 0 20px 50px rgba(0, 0, 0, 0.28);
+    box-shadow:
+      0 24px 64px rgba(0, 0, 0, 0.42),
+      0 0 0 1px color-mix(in srgb, var(--text) 6%, transparent);
     overflow: hidden;
     outline: none;
   }
@@ -235,6 +238,7 @@
   :global(.art-palette-root) {
     display: flex;
     flex-direction: column;
+    min-width: 0;
   }
 
   .art-palette-input-row {
@@ -257,7 +261,7 @@
     background: transparent;
     color: var(--text);
     font: inherit;
-    font-size: 0.95rem;
+    font-size: 0.925rem;
     outline: none;
   }
 
@@ -266,51 +270,65 @@
   }
 
   .art-palette-kbd {
-    padding: 0.1rem 0.4rem;
+    padding: 0.12rem 0.4rem;
     border: 1px solid var(--border);
     border-radius: 0.3rem;
     background: var(--surface-subtle);
     color: var(--text-muted);
     font-family:
       'JetBrains Mono Variable', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-    font-size: 0.7rem;
+    font-size: 0.68rem;
+    line-height: 1.2;
   }
 
   :global(.art-palette-results) {
-    max-height: 340px;
+    max-height: min(360px, 55vh);
+    overflow-x: hidden;
     overflow-y: auto;
-    padding: 0.4rem;
+    padding: 0.45rem 0.5rem;
+    box-sizing: border-box;
+    scrollbar-width: thin;
+    scrollbar-color: var(--border) transparent;
+  }
+
+  :global(.art-palette-group + .art-palette-group) {
+    margin-top: 0.35rem;
+    padding-top: 0.35rem;
+    border-top: 1px solid var(--border-subtle);
   }
 
   :global(.art-palette-heading) {
-    padding: 0.45rem 0.75rem 0.25rem;
-    font-size: 0.7rem;
+    padding: 0.35rem 0.65rem 0.25rem;
+    font-size: 0.68rem;
     font-weight: 600;
-    letter-spacing: 0.04em;
+    letter-spacing: 0.05em;
     text-transform: uppercase;
     color: var(--text-muted);
   }
 
   :global(.art-palette-empty) {
-    padding: 1.5rem 1rem;
+    padding: 1.75rem 1rem;
     text-align: center;
-    font-size: 0.875rem;
+    font-size: 0.85rem;
     color: var(--text-muted);
   }
 
   :global(.art-palette-item) {
     width: 100%;
+    box-sizing: border-box;
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 0.75rem;
-    padding: 0.55rem 0.75rem;
-    border-radius: 0.5rem;
+    padding: 0.5rem 0.65rem;
+    border-radius: 0.45rem;
     color: var(--text);
-    font-size: 0.9rem;
+    font-size: 0.875rem;
+    line-height: 1.35;
     cursor: pointer;
     user-select: none;
     outline: none;
+    transition: background-color 80ms ease;
   }
 
   :global(.art-palette-item[data-selected]) {
@@ -322,7 +340,17 @@
     align-items: center;
     gap: 0.6rem;
     min-width: 0;
+    flex: 1;
     color: var(--text-muted);
+  }
+
+  .art-palette-item-left :global(svg) {
+    flex-shrink: 0;
+  }
+
+  .art-palette-item-left :global(.art-palette-pin) {
+    color: var(--link);
+    fill: currentColor;
   }
 
   :global(.art-palette-item[data-selected]) .art-palette-item-left {
@@ -338,22 +366,23 @@
 
   .art-palette-item-meta {
     flex-shrink: 0;
-    max-width: 40%;
+    max-width: 36%;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-    font-size: 0.75rem;
+    font-size: 0.72rem;
     color: var(--text-muted);
+    opacity: 0.85;
   }
 
   .art-palette-footer {
     display: flex;
     align-items: center;
     gap: 1rem;
-    padding: 0.55rem 1rem;
+    padding: 0.5rem 1rem;
     border-top: 1px solid var(--border);
     background: var(--surface-subtle);
-    font-size: 0.75rem;
+    font-size: 0.72rem;
     color: var(--text-muted);
   }
 
