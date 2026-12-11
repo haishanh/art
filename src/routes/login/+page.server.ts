@@ -21,7 +21,8 @@ function formatWait(seconds: number): string {
 
 export const load: PageServerLoad = ({ locals, url }) => {
   const next = sanitizeNextPath(url.searchParams.get('next'));
-  if (locals.authenticated) {
+  const allowDevPreview = import.meta.env.DEV && url.searchParams.get('preview') === '1';
+  if (locals.authenticated && !allowDevPreview) {
     redirect(303, next);
   }
   return { next };

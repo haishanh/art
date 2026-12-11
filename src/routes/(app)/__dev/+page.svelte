@@ -36,8 +36,8 @@
       links: [
         {
           label: 'Login Page',
-          description: 'Single-owner password sign-in page (/login).',
-          href: '/login'
+          description: 'Single-owner password sign-in page (/login?preview=1).',
+          href: '/login?preview=1'
         },
         {
           label: '404 Error Page',
