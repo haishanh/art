@@ -4,7 +4,7 @@ import remarkGfm from 'remark-gfm';
 import remarkMath from 'remark-math';
 import remarkRehype from 'remark-rehype';
 import rehypeSanitize from 'rehype-sanitize';
-import rehypeKatex from 'rehype-katex';
+import katex from 'katex';
 import rehypeStringify from 'rehype-stringify';
 import rehypeShikiFromHighlighter from '@shikijs/rehype/core';
 import { render as renderPele } from 'pele';
@@ -174,6 +174,68 @@ function rehypeGithubCallouts() {
   };
 }
 
+function hasClassName(node: HastNode, className: string): boolean {
+  const classes = node.properties?.className;
+  return Array.isArray(classes) && classes.includes(className);
+}
+
+function rehypeKatexDirect() {
+  return () => (tree: HastNode) => {
+    function walk(node: HastNode) {
+      if (!node.children) return;
+
+      for (let i = 0; i < node.children.length; i++) {
+        const child = node.children[i];
+
+        // Display math: <pre><code class="language-math math-display">...</code></pre>
+        if (child.type === 'element' && child.tagName === 'pre' && child.children?.length === 1) {
+          const codeNode = child.children[0];
+          if (
+            codeNode.type === 'element' &&
+            codeNode.tagName === 'code' &&
+            hasClassName(codeNode, 'language-math')
+          ) {
+            const source = extractText(codeNode).trim();
+            const rendered = katex.renderToString(source, {
+              displayMode: true,
+              throwOnError: false,
+              strict: false
+            });
+            node.children[i] = {
+              type: 'element',
+              tagName: 'div',
+              properties: { className: ['math-display'] },
+              children: [{ type: 'raw', value: rendered }]
+            };
+            continue;
+          }
+        }
+
+        // Inline math: <code class="language-math math-inline">...</code>
+        if (
+          child.type === 'element' &&
+          child.tagName === 'code' &&
+          hasClassName(child, 'language-math')
+        ) {
+          const source = extractText(child).trim();
+          const displayMode = hasClassName(child, 'math-display');
+          const rendered = katex.renderToString(source, {
+            displayMode,
+            throwOnError: false,
+            strict: false
+          });
+          node.children[i] = { type: 'raw', value: rendered };
+          continue;
+        }
+
+        walk(child);
+      }
+    }
+
+    walk(tree);
+  };
+}
+
 function rehypeMermaidPele() {
   return () => (tree: HastNode) => {
     function walk(node: HastNode) {
@@ -252,7 +314,7 @@ export async function renderMarkdown(markdownContent: string): Promise<RenderedM
     .use(remarkRehype)
     .use(rehypeSanitize)
     .use(rehypeExtractToc(toc))
-    .use(rehypeKatex, { throwOnError: false, strict: false })
+    .use(rehypeKatexDirect())
     .use(rehypeGithubCallouts())
     .use(rehypeMermaidPele())
     .use(rehypeShikiFromHighlighter, highlighter, {
