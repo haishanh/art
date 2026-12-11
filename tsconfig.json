@@ -11,5 +11,12 @@
     "src",
     "vite.config.ts",
     "playwright.config.ts"
+  ],
+  "contentMappers": [
+    {
+      "package": "@sveltejs/ts-content-mapper",
+      "include": ["src/**/*"],
+      "extensions": [".svelte"]
+    }
   ]
 }

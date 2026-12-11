@@ -762,10 +762,10 @@ function assertSafeRemoteImageUrl(rawUrl: string): URL {
     host === '0.0.0.0' ||
     host.endsWith('.local') ||
     host.endsWith('.internal') ||
-    /^127\./.test(host) ||
-    /^10\./.test(host) ||
-    /^169\.254\./.test(host) ||
-    /^192\.168\./.test(host) ||
+    host.startsWith('127.') ||
+    host.startsWith('10.') ||
+    host.startsWith('169.254.') ||
+    host.startsWith('192.168.') ||
     /^172\.(1[6-9]|2\d|3[01])\./.test(host)
   ) {
     throw new Error('source_url cannot target private or loopback addresses.');
