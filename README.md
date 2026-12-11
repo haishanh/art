@@ -25,10 +25,10 @@ A personal, single-owner markdown artifact store and Streamable HTTP **MCP serve
 ```sh
 pnpm format            # Format with rsvelte
 pnpm lint              # Lint with rsvelte
-pnpm check             # Wrangler types + SvelteKit sync + typecheck
+pnpm check             # SvelteKit sync + typecheck
 pnpm vitest run        # Run unit/server tests (in-memory node:sqlite)
 pnpm db:migrate:remote # Apply D1 migrations to Cloudflare
-pnpm deploy            # Build and deploy Worker to Cloudflare
+pnpm deploy            # Build and deploy Worker to Cloudflare with cf
 ```
 
-Set the production password once via `pnpm exec wrangler secret put ADMIN_PASSWORD`.
+Set the production password once via `pnpm exec cf workers secrets update ADMIN_PASSWORD --worker art`.

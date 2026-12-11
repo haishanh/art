@@ -3,12 +3,13 @@
   "compilerOptions": {
     "strict": true,
     "types": [
-      "$app/types",
-      "./worker-configuration.d.ts"
+      "$app/types"
     ]
   },
   "include": [
     "src",
+    "cloudflare.config.ts",
+    ".cloudflare/types",
     "vite.config.ts",
     "playwright.config.ts"
   ],
