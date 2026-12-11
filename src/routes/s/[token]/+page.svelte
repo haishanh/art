@@ -18,13 +18,6 @@
       <LocalTime iso={data.share.created_at} prefix="Captured " />
     </div>
     <h1>{data.share.title}</h1>
-    {#if data.share.tags.length > 0}
-      <ul class="tags" aria-label="Tags">
-        {#each data.share.tags as tag (tag)}
-          <li class="tag">{tag}</li>
-        {/each}
-      </ul>
-    {/if}
   {/snippet}
 </ArticleLayout>
 
@@ -50,24 +43,5 @@
     font-size: 0.72rem;
     font-weight: 500;
     letter-spacing: 0.01em;
-  }
-
-  .tags {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.4rem;
-    list-style: none;
-    margin: 0;
-    padding: 0;
-  }
-
-  .tag {
-    display: inline-block;
-    padding: 0.15rem 0.55rem;
-    border-radius: 9999px;
-    background: var(--surface);
-    color: var(--tag-text);
-    font-size: 0.75rem;
-    font-weight: 500;
   }
 </style>
