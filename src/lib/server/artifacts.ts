@@ -1,10 +1,9 @@
 import {
   SNIPPET_END,
   SNIPPET_START,
+  artifactFtsStatements,
   buildFtsQuery,
-  deleteArtifactFts,
-  formatSnippet,
-  upsertArtifactFts
+  formatSnippet
 } from './search.ts';
 
 export interface ArtifactRow {
@@ -396,14 +395,20 @@ export async function createArtifact(
   const tags = [...new Set((input.tags ?? []).map((t) => t.trim()).filter(Boolean))];
   const pinned = Boolean(input.pinned);
 
-  await db
-    .prepare(
-      'INSERT INTO artifacts (id, title, content, tags, pinned, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)'
-    )
-    .bind(id, input.title, input.content, JSON.stringify(tags), pinned ? 1 : 0, now, now)
-    .run();
-
-  await upsertArtifactFts(db, { id, title: input.title, content: input.content, tags });
+  await db.batch([
+    db
+      .prepare(
+        'INSERT INTO artifacts (id, title, content, tags, pinned, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)'
+      )
+      .bind(id, input.title, input.content, JSON.stringify(tags), pinned ? 1 : 0, now, now),
+    ...artifactFtsStatements(db, {
+      id,
+      title: input.title,
+      content: input.content,
+      tags,
+      updated_at: now
+    })
+  ]);
 
   return {
     id,
@@ -460,14 +465,16 @@ export async function updateArtifact(
     await recordArtifactRevision(db, existing);
   }
 
-  await db
-    .prepare(
-      'UPDATE artifacts SET title = ?, content = ?, tags = ?, pinned = ?, updated_at = ? WHERE id = ?'
-    )
-    .bind(title, content, JSON.stringify(tags), pinned ? 1 : 0, updated_at, id)
-    .run();
-
-  await upsertArtifactFts(db, { id, title, content, tags });
+  // The artifact write and its FTS row are one transaction, so a concurrent update can never
+  // leave the search index describing a different version than the row.
+  await db.batch([
+    db
+      .prepare(
+        'UPDATE artifacts SET title = ?, content = ?, tags = ?, pinned = ?, updated_at = ? WHERE id = ?'
+      )
+      .bind(title, content, JSON.stringify(tags), pinned ? 1 : 0, updated_at, id),
+    ...artifactFtsStatements(db, { id, title, content, tags, updated_at })
+  ]);
 
   return {
     ...existing,
@@ -571,27 +578,30 @@ export async function patchArtifact(
   const pinned = options.pinned ?? existing.pinned;
   const updated_at = new Date().toISOString();
 
-  const result = await db
-    .prepare(
-      'UPDATE artifacts SET title = ?, content = ?, tags = ?, pinned = ?, updated_at = ? WHERE id = ? AND updated_at = ?'
-    )
-    .bind(title, content, JSON.stringify(tags), pinned ? 1 : 0, updated_at, id, existing.updated_at)
-    .run();
+  const results = await db.batch([
+    db
+      .prepare(
+        'UPDATE artifacts SET title = ?, content = ?, tags = ?, pinned = ?, updated_at = ? WHERE id = ? AND updated_at = ?'
+      )
+      .bind(
+        title,
+        content,
+        JSON.stringify(tags),
+        pinned ? 1 : 0,
+        updated_at,
+        id,
+        existing.updated_at
+      ),
+    ...artifactFtsStatements(db, { id: existing.id, title, content, tags, updated_at })
+  ]);
 
-  if ((result.meta?.changes ?? 0) === 0) {
+  if ((results[0]?.meta?.changes ?? 0) === 0) {
     throw new Error(`Conflict: artifact "${id}" was modified concurrently. Please retry.`);
   }
 
   if (hasRevisionWorthyChange(existing, { title, content, tags })) {
     await recordArtifactRevision(db, existing);
   }
-
-  await upsertArtifactFts(db, {
-    id: existing.id,
-    title,
-    content,
-    tags
-  });
 
   return {
     id: existing.id,
@@ -632,8 +642,10 @@ export async function deleteArtifact(
     await db.prepare('DELETE FROM images WHERE artifact_id = ?').bind(id).run();
   }
 
-  await deleteArtifactFts(db, id);
-  await db.prepare('DELETE FROM artifacts WHERE id = ?').bind(id).run();
+  await db.batch([
+    db.prepare('DELETE FROM artifacts_fts WHERE artifact_id = ?').bind(id),
+    db.prepare('DELETE FROM artifacts WHERE id = ?').bind(id)
+  ]);
 
   return { deleted: true, deletedImages };
 }

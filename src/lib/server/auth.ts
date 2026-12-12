@@ -595,11 +595,16 @@ export async function exchangeRefreshToken(
     throw new Error('Resource parameter mismatch.');
   }
 
-  // Rotate: revoke previous token row
-  await db
-    .prepare('UPDATE oauth_tokens SET revoked_at = ? WHERE token_hash = ?')
+  // Rotate: revoke the previous token row atomically. If another request already rotated it,
+  // this compare-and-set affects no rows and must fail rather than issue a second token pair.
+  const revoked = await db
+    .prepare('UPDATE oauth_tokens SET revoked_at = ? WHERE token_hash = ? AND revoked_at IS NULL')
     .bind(new Date().toISOString(), row.token_hash)
     .run();
+
+  if ((revoked.meta?.changes ?? 0) === 0) {
+    throw new Error('Invalid or revoked refresh token.');
+  }
 
   return issueTokenPair(db, {
     client_id: row.client_id,

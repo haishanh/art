@@ -58,9 +58,30 @@ export function createTestEnv(): {
         async run() {
           const info = sqlite.prepare(query).run(...bound);
           return { success: true, meta: { changes: Number(info.changes) }, results: [] };
+        },
+        // Used by batch(): executes without yielding so the whole batch is one transaction.
+        runSync() {
+          return sqlite.prepare(query).run(...bound);
         }
       };
       return stmt;
+    },
+    async batch(statements: Array<{ runSync?: () => { changes: number | bigint } }>) {
+      sqlite.exec('BEGIN');
+      try {
+        const results = statements.map((stmt) => {
+          if (typeof stmt.runSync !== 'function') {
+            throw new Error('Test D1 batch only accepts statements prepared by this database.');
+          }
+          const info = stmt.runSync();
+          return { success: true, meta: { changes: Number(info.changes) }, results: [] };
+        });
+        sqlite.exec('COMMIT');
+        return results;
+      } catch (err) {
+        sqlite.exec('ROLLBACK');
+        throw err;
+      }
     }
   } as unknown as D1Database;
 

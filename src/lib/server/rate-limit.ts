@@ -43,40 +43,60 @@ export async function recordLoginFailure(
   nowMs = Date.now()
 ): Promise<RateLimitStatus> {
   const ipHash = await sha256Hex(clientIp || 'unknown');
-  const existing = await db
-    .prepare('SELECT failures, updated_at FROM login_attempts WHERE ip_hash = ?')
-    .bind(ipHash)
-    .first<{ failures: number; updated_at: string }>();
+  const now = new Date(nowMs).toISOString();
+  const staleBefore = new Date(nowMs - STALE_WINDOW_MS).toISOString();
+  const lockDeadlines = BACKOFF_SECONDS.map((s) => new Date(nowMs + s * 1000).toISOString());
 
-  const isStale = existing
-    ? nowMs - new Date(existing.updated_at).getTime() > STALE_WINDOW_MS
-    : true;
-  const failures = isStale ? 1 : existing!.failures + 1;
-
-  let lockedUntil: string | null = null;
-  let retryAfterSeconds = 0;
-
-  if (failures > MAX_FREE_FAILURES) {
-    const backoffIndex = Math.min(failures - MAX_FREE_FAILURES - 1, BACKOFF_SECONDS.length - 1);
-    retryAfterSeconds = BACKOFF_SECONDS[backoffIndex];
-    lockedUntil = new Date(nowMs + retryAfterSeconds * 1000).toISOString();
-  }
-
-  await db
+  // One statement: increment failures and compute locked_until atomically.
+  const row = await db
     .prepare(
       `INSERT INTO login_attempts (ip_hash, failures, locked_until, updated_at)
-       VALUES (?, ?, ?, ?)
+       VALUES (?, 1, NULL, ?)
        ON CONFLICT(ip_hash) DO UPDATE SET
-         failures = excluded.failures,
-         locked_until = excluded.locked_until,
-         updated_at = excluded.updated_at`
+         failures = CASE
+           WHEN login_attempts.updated_at < ? THEN 1
+           ELSE login_attempts.failures + 1
+         END,
+         locked_until = CASE
+           WHEN login_attempts.updated_at < ? THEN NULL
+           WHEN login_attempts.failures < ? THEN NULL
+           WHEN login_attempts.failures = ? THEN ?
+           WHEN login_attempts.failures = ? THEN ?
+           WHEN login_attempts.failures = ? THEN ?
+           ELSE ?
+         END,
+         updated_at = excluded.updated_at
+       RETURNING failures`
     )
-    .bind(ipHash, failures, lockedUntil, new Date(nowMs).toISOString())
-    .run();
+    .bind(
+      ipHash,
+      now,
+      staleBefore,
+      staleBefore,
+      MAX_FREE_FAILURES,
+      MAX_FREE_FAILURES,
+      lockDeadlines[0],
+      MAX_FREE_FAILURES + 1,
+      lockDeadlines[1],
+      MAX_FREE_FAILURES + 2,
+      lockDeadlines[2],
+      lockDeadlines[3]
+    )
+    .first<{ failures: number }>();
 
+  if (!row) {
+    throw new Error('Failed to record login failure.');
+  }
+
+  const failures = Number(row.failures);
+  if (failures <= MAX_FREE_FAILURES) {
+    return { allowed: true, retryAfterSeconds: 0 };
+  }
+
+  const backoffIndex = Math.min(failures - MAX_FREE_FAILURES - 1, BACKOFF_SECONDS.length - 1);
   return {
-    allowed: retryAfterSeconds === 0,
-    retryAfterSeconds
+    allowed: false,
+    retryAfterSeconds: BACKOFF_SECONDS[backoffIndex]
   };
 }
 

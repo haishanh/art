@@ -47,22 +47,34 @@ export function buildFtsQuery(rawQuery: string): string | null {
     .join(' ');
 }
 
-export async function upsertArtifactFts(
+/**
+ * Statements that replace an artifact's FTS row inside a `db.batch(...)` alongside the
+ * corresponding write to `artifacts`. Guarded on `(id, updated_at)` so a no-op or conflicted
+ * write does not leave the search index out of sync.
+ */
+export function artifactFtsStatements(
   db: D1Database,
-  artifact: { id: string; title: string; content: string; tags: string[] }
-): Promise<void> {
-  await db.prepare('DELETE FROM artifacts_fts WHERE artifact_id = ?').bind(artifact.id).run();
-  await db
-    .prepare('INSERT INTO artifacts_fts (artifact_id, title, content, tags) VALUES (?, ?, ?, ?)')
-    .bind(
-      artifact.id,
-      segmentText(artifact.title),
-      segmentText(artifact.content),
-      segmentText(artifact.tags.join(' '))
-    )
-    .run();
-}
+  artifact: { id: string; title: string; content: string; tags: string[]; updated_at: string }
+): D1PreparedStatement[] {
+  const guard = 'EXISTS (SELECT 1 FROM artifacts WHERE id = ? AND updated_at = ?)';
+  const guardParams = [artifact.id, artifact.updated_at];
 
-export async function deleteArtifactFts(db: D1Database, id: string): Promise<void> {
-  await db.prepare('DELETE FROM artifacts_fts WHERE artifact_id = ?').bind(id).run();
+  return [
+    db
+      .prepare(`DELETE FROM artifacts_fts WHERE artifact_id = ? AND ${guard}`)
+      .bind(artifact.id, ...guardParams),
+    db
+      .prepare(
+        `INSERT INTO artifacts_fts (artifact_id, title, content, tags)
+         SELECT ?, ?, ?, ?
+         WHERE ${guard}`
+      )
+      .bind(
+        artifact.id,
+        segmentText(artifact.title),
+        segmentText(artifact.content),
+        segmentText(artifact.tags.join(' ')),
+        ...guardParams
+      )
+  ];
 }
