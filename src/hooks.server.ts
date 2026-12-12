@@ -20,6 +20,17 @@ function isPublicPath(pathname: string): boolean {
   );
 }
 
+function isSessionExemptPath(pathname: string): boolean {
+  return (
+    pathname === '/mcp' ||
+    pathname.startsWith('/mcp/') ||
+    pathname.startsWith('/.well-known/') ||
+    pathname === '/oauth/register' ||
+    pathname === '/oauth/token' ||
+    pathname === '/oauth/revoke'
+  );
+}
+
 function isCsrfExemptPath(pathname: string): boolean {
   return (
     pathname === '/mcp' ||
@@ -64,8 +75,8 @@ export const handle: Handle = async ({ event, resolve }) => {
   event.locals.authenticated = false;
 
   const db = getEnv().DB;
-  const sessionToken = cookies.get(SESSION_COOKIE_NAME);
-  const hasSession = db ? await validateSession(db, sessionToken) : false;
+  const sessionToken = isSessionExemptPath(pathname) ? undefined : cookies.get(SESSION_COOKIE_NAME);
+  const hasSession = db && sessionToken ? await validateSession(db, sessionToken) : false;
   event.locals.authenticated = hasSession;
 
   if (pathname === '/mcp' || pathname.startsWith('/mcp/')) {
