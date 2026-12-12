@@ -1,6 +1,6 @@
 import { error, fail } from '@sveltejs/kit';
 import { getEnv } from '#lib/server/cf-env.ts';
-import { getArtifact, updateArtifact } from '#lib/server/artifacts.ts';
+import { getArtifact } from '#lib/server/artifacts.ts';
 import { renderMarkdown } from '#lib/server/markdown.ts';
 import { createArtifactShare, listShares, revokeShare } from '#lib/server/shares.ts';
 import type { Actions, PageServerLoad } from './$types';
@@ -46,13 +46,17 @@ export const actions: Actions = {
       return fail(500, { pinError: 'Missing Cloudflare D1 binding (DB).' });
     }
 
-    const existing = await getArtifact(db, params.id);
-    if (!existing) {
+    const row = await db
+      .prepare(
+        'UPDATE artifacts SET pinned = CASE WHEN pinned = 1 THEN 0 ELSE 1 END, updated_at = ? WHERE id = ? RETURNING pinned'
+      )
+      .bind(new Date().toISOString(), params.id)
+      .first<{ pinned: number }>();
+    if (!row) {
       error(404, `Artifact "${params.id}" not found.`);
     }
 
-    const updated = await updateArtifact(db, params.id, { pinned: !existing.pinned });
-    return { pinned: updated?.pinned ?? !existing.pinned };
+    return { pinned: Boolean(row.pinned) };
   },
   createShare: async ({ params, request, url }) => {
     const db = getEnv().DB;
