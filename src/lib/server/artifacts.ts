@@ -84,32 +84,31 @@ function hasRevisionWorthyChange(
 }
 
 async function recordArtifactRevision(db: D1Database, existing: Artifact): Promise<void> {
-  await db
-    .prepare(
-      'INSERT INTO artifact_revisions (artifact_id, title, content, tags, created_at) VALUES (?, ?, ?, ?, ?)'
-    )
-    .bind(
-      existing.id,
-      existing.title,
-      existing.content,
-      JSON.stringify(existing.tags),
-      existing.updated_at
-    )
-    .run();
-
-  await db
-    .prepare(
-      `DELETE FROM artifact_revisions
-       WHERE artifact_id = ?
-         AND id NOT IN (
-           SELECT id FROM artifact_revisions
-           WHERE artifact_id = ?
-           ORDER BY id DESC
-           LIMIT ?
-         )`
-    )
-    .bind(existing.id, existing.id, MAX_ARTIFACT_REVISIONS)
-    .run();
+  await db.batch([
+    db
+      .prepare(
+        'INSERT INTO artifact_revisions (artifact_id, title, content, tags, created_at) VALUES (?, ?, ?, ?, ?)'
+      )
+      .bind(
+        existing.id,
+        existing.title,
+        existing.content,
+        JSON.stringify(existing.tags),
+        existing.updated_at
+      ),
+    db
+      .prepare(
+        `DELETE FROM artifact_revisions
+         WHERE artifact_id = ?
+           AND id NOT IN (
+             SELECT id FROM artifact_revisions
+             WHERE artifact_id = ?
+             ORDER BY id DESC
+             LIMIT ?
+           )`
+      )
+      .bind(existing.id, existing.id, MAX_ARTIFACT_REVISIONS)
+  ]);
 }
 
 export async function listArtifactRevisions(
