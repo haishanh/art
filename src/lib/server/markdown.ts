@@ -81,8 +81,9 @@ function slugify(text: string): string {
     .replace(/^-|-$/g, '');
 }
 
-function rehypeExtractToc(toc: TocItem[]) {
-  return () => (tree: HastNode) => {
+function rehypeExtractToc() {
+  return () => (tree: HastNode, file: { data: Record<string, unknown> }) => {
+    const toc: TocItem[] = [];
     const counts = new Map<string, number>();
 
     function walk(node: HastNode) {
@@ -119,6 +120,7 @@ function rehypeExtractToc(toc: TocItem[]) {
     }
 
     walk(tree);
+    file.data.toc = toc;
   };
 }
 
@@ -279,41 +281,41 @@ function rehypeMermaidPele() {
   };
 }
 
-const highlighter = createHighlighterCoreSync({
-  themes: [githubLightDefault, githubDarkDefault],
-  langs: [
-    bash,
-    css,
-    diff,
-    go,
-    html,
-    javascript,
-    json,
-    jsonc,
-    jsx,
-    markdown,
-    python,
-    rust,
-    sql,
-    svelte,
-    toml,
-    tsx,
-    typescript,
-    yaml
-  ],
-  engine: createJavaScriptRegexEngine({ forgiving: true })
-});
+let markdownProcessor: ReturnType<typeof createMarkdownProcessor> | null = null;
 
-export async function renderMarkdown(markdownContent: string): Promise<RenderedMarkdown> {
-  const toc: TocItem[] = [];
+function createMarkdownProcessor() {
+  const highlighter = createHighlighterCoreSync({
+    themes: [githubLightDefault, githubDarkDefault],
+    langs: [
+      bash,
+      css,
+      diff,
+      go,
+      html,
+      javascript,
+      json,
+      jsonc,
+      jsx,
+      markdown,
+      python,
+      rust,
+      sql,
+      svelte,
+      toml,
+      tsx,
+      typescript,
+      yaml
+    ],
+    engine: createJavaScriptRegexEngine({ forgiving: true })
+  });
 
-  const file = await unified()
+  return unified()
     .use(remarkParse)
     .use(remarkGfm)
     .use(remarkMath)
     .use(remarkRehype)
     .use(rehypeSanitize)
-    .use(rehypeExtractToc(toc))
+    .use(rehypeExtractToc())
     .use(rehypeKatexDirect())
     .use(rehypeGithubCallouts())
     .use(rehypeMermaidPele())
@@ -325,10 +327,15 @@ export async function renderMarkdown(markdownContent: string): Promise<RenderedM
       fallbackLanguage: 'text'
     })
     .use(rehypeStringify, { allowDangerousHtml: true })
-    .process(markdownContent);
+    .freeze();
+}
+
+export async function renderMarkdown(markdownContent: string): Promise<RenderedMarkdown> {
+  markdownProcessor ??= createMarkdownProcessor();
+  const file = await markdownProcessor.process(markdownContent);
 
   return {
     html: String(file),
-    toc
+    toc: (file.data.toc as TocItem[] | undefined) ?? []
   };
 }
