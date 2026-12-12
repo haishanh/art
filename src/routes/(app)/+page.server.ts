@@ -16,19 +16,30 @@ export const load: PageServerLoad = async ({ url }) => {
   const rawPage = Number.parseInt(url.searchParams.get('page') ?? '1', 10);
   const requestedPage = Number.isFinite(rawPage) && rawPage > 0 ? rawPage : 1;
 
-  const total = await countArtifacts(db, {
+  const filter = {
     query: query || undefined,
     tag: tag || undefined
-  });
+  };
+
+  const [total, initialArtifacts] = await Promise.all([
+    countArtifacts(db, filter),
+    listArtifacts(db, {
+      ...filter,
+      limit: _PAGE_SIZE,
+      offset: (requestedPage - 1) * _PAGE_SIZE
+    })
+  ]);
   const totalPages = Math.max(1, Math.ceil(total / _PAGE_SIZE));
   const page = Math.min(requestedPage, totalPages);
 
-  const artifacts = await listArtifacts(db, {
-    query: query || undefined,
-    tag: tag || undefined,
-    limit: _PAGE_SIZE,
-    offset: (page - 1) * _PAGE_SIZE
-  });
+  const artifacts =
+    page === requestedPage
+      ? initialArtifacts
+      : await listArtifacts(db, {
+          ...filter,
+          limit: _PAGE_SIZE,
+          offset: (page - 1) * _PAGE_SIZE
+        });
 
   return { artifacts, query, tag, page, pageSize: _PAGE_SIZE, total, totalPages };
 };
