@@ -11,14 +11,17 @@ export const load: PageServerLoad = async ({ params, url }) => {
     error(500, 'Missing Cloudflare D1 binding (DB).');
   }
 
-  const artifact = await getArtifact(db, params.id);
+  const artifactPromise = getArtifact(db, params.id);
+  const sharesPromise = listShares(db, url.origin, { artifactId: params.id });
+  const artifact = await artifactPromise;
   if (!artifact) {
+    sharesPromise.catch(() => {});
     error(404, `Artifact "${params.id}" not found.`);
   }
 
   const [{ html, toc }, shares] = await Promise.all([
     renderMarkdown(artifact.content),
-    listShares(db, url.origin, { artifactId: artifact.id })
+    sharesPromise
   ]);
 
   return {
