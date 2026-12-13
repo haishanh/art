@@ -51,11 +51,15 @@ function escapeHtml(text: string): string {
 
 function buildStandaloneHtml(rawHtml: string, title: string): string {
   const trimmed = rawHtml.trim();
+  const titleTag = /<title[\s>]/i.test(trimmed) ? '' : `<title>${escapeHtml(title)}</title>\n`;
   if (/<html[\s>]/i.test(trimmed)) {
     if (/<head[\s>]/i.test(trimmed)) {
-      return trimmed.replace(/<head([^>]*)>/i, `<head$1>\n${FALLBACK_THEME_STYLE}`);
+      return trimmed.replace(/<head([^>]*)>/i, `<head$1>\n${titleTag}${FALLBACK_THEME_STYLE}`);
     }
-    return trimmed.replace(/<html([^>]*)>/i, `<html$1>\n<head>${FALLBACK_THEME_STYLE}</head>`);
+    return trimmed.replace(
+      /<html([^>]*)>/i,
+      `<html$1>\n<head>\n${titleTag}${FALLBACK_THEME_STYLE}</head>`
+    );
   }
 
   return `<!doctype html>
