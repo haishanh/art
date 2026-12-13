@@ -1,6 +1,7 @@
 :root {
   color-scheme: light dark;
   --article-max-width: 860px;
+  --font-reading: 'IBM Plex Sans Variable', system-ui, sans-serif;
   --bg: #ffffff;
   --text: #18181b;
   --text-muted: #71717a;
@@ -271,6 +272,27 @@
 
 :root[data-article-width='wide'] {
   --article-max-width: 1100px;
+}
+
+:root[data-article-font='inter'] {
+  --font-reading: 'Inter Variable', system-ui, sans-serif;
+}
+
+:root[data-article-font='newsreader'] {
+  --font-reading: 'Newsreader Variable', Georgia, serif;
+}
+
+:root[data-article-font='literata'] {
+  --font-reading: 'Literata Variable', Georgia, serif;
+}
+
+:root[data-article-font='system'] {
+  --font-reading: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+}
+
+:root[data-article-font='mono'] {
+  --font-reading:
+    'JetBrains Mono Variable', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 }
 
 body {

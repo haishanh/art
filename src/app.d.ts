@@ -1,6 +1,12 @@
 // See https://svelte.dev/docs/kit/types#app.d.ts
 // for information about these interfaces
-import type { AppearanceMode, ArticleWidth, DarkThemeId, LightThemeId } from '#lib/themes.ts';
+import type {
+  AppearanceMode,
+  ArticleFont,
+  ArticleWidth,
+  DarkThemeId,
+  LightThemeId
+} from '#lib/themes.ts';
 
 declare global {
   namespace App {
@@ -10,6 +16,7 @@ declare global {
       lightTheme: LightThemeId;
       darkTheme: DarkThemeId;
       articleWidth: ArticleWidth;
+      articleFont: ArticleFont;
       authenticated: boolean;
     }
     // interface PageData {}

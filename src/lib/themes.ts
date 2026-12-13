@@ -2,11 +2,19 @@ export type AppearanceMode = 'system' | 'light' | 'dark';
 export type LightThemeId = 'paper' | 'warm' | 'alabaster' | 'sage';
 export type DarkThemeId = 'slate' | 'obsidian' | 'dusk' | 'espresso';
 export type ArticleWidth = 'standard' | 'wide' | 'full';
+export type ArticleFont = 'ibm-plex-sans' | 'inter' | 'newsreader' | 'literata' | 'system' | 'mono';
 
 export interface ArticleWidthOption {
   id: ArticleWidth;
   name: string;
   description: string;
+}
+
+export interface ArticleFontOption {
+  id: ArticleFont;
+  name: string;
+  category: string;
+  fontFamily: string;
 }
 
 export interface ThemeOption<T extends string = string> {
@@ -24,16 +32,58 @@ export const APPEARANCE_COOKIE = 'theme';
 export const LIGHT_THEME_COOKIE = 'theme_light';
 export const DARK_THEME_COOKIE = 'theme_dark';
 export const ARTICLE_WIDTH_COOKIE = 'article_width';
+export const ARTICLE_FONT_COOKIE = 'article_font';
 
 export const DEFAULT_APPEARANCE: AppearanceMode = 'system';
 export const DEFAULT_LIGHT_THEME: LightThemeId = 'paper';
 export const DEFAULT_DARK_THEME: DarkThemeId = 'obsidian';
 export const DEFAULT_ARTICLE_WIDTH: ArticleWidth = 'standard';
+export const DEFAULT_ARTICLE_FONT: ArticleFont = 'ibm-plex-sans';
 
 export const ARTICLE_WIDTH_OPTIONS: readonly ArticleWidthOption[] = [
   { id: 'standard', name: 'Standard', description: '860px reading column' },
   { id: 'wide', name: 'Wide', description: '1100px for code & tables' },
   { id: 'full', name: 'Full', description: 'Stretches to screen edges' }
+];
+
+export const ARTICLE_FONT_OPTIONS: readonly ArticleFontOption[] = [
+  {
+    id: 'ibm-plex-sans',
+    name: 'IBM Plex Sans',
+    category: 'Sans',
+    fontFamily: "'IBM Plex Sans Variable', system-ui, sans-serif"
+  },
+  {
+    id: 'inter',
+    name: 'Inter',
+    category: 'Sans',
+    fontFamily: "'Inter Variable', system-ui, sans-serif"
+  },
+  {
+    id: 'newsreader',
+    name: 'Newsreader',
+    category: 'Serif',
+    fontFamily: "'Newsreader Variable', Georgia, serif"
+  },
+  {
+    id: 'literata',
+    name: 'Literata',
+    category: 'Serif',
+    fontFamily: "'Literata Variable', Georgia, serif"
+  },
+  {
+    id: 'system',
+    name: 'System',
+    category: 'Native',
+    fontFamily: "system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif"
+  },
+  {
+    id: 'mono',
+    name: 'JetBrains Mono',
+    category: 'Mono',
+    fontFamily:
+      "'JetBrains Mono Variable', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace"
+  }
 ];
 
 export const APPEARANCE_OPTIONS: readonly { value: AppearanceMode; label: string }[] = [
@@ -131,6 +181,7 @@ export const DARK_THEMES: readonly ThemeOption<DarkThemeId>[] = [
 const LIGHT_THEME_IDS = new Set<string>(LIGHT_THEMES.map((t) => t.id));
 const DARK_THEME_IDS = new Set<string>(DARK_THEMES.map((t) => t.id));
 const ARTICLE_WIDTH_IDS = new Set<string>(ARTICLE_WIDTH_OPTIONS.map((w) => w.id));
+const ARTICLE_FONT_IDS = new Set<string>(ARTICLE_FONT_OPTIONS.map((f) => f.id));
 
 export function parseAppearance(raw: string | undefined): AppearanceMode {
   return raw === 'light' || raw === 'dark' ? raw : DEFAULT_APPEARANCE;
@@ -146,4 +197,8 @@ export function parseDarkTheme(raw: string | undefined): DarkThemeId {
 
 export function parseArticleWidth(raw: string | undefined): ArticleWidth {
   return raw && ARTICLE_WIDTH_IDS.has(raw) ? (raw as ArticleWidth) : DEFAULT_ARTICLE_WIDTH;
+}
+
+export function parseArticleFont(raw: string | undefined): ArticleFont {
+  return raw && ARTICLE_FONT_IDS.has(raw) ? (raw as ArticleFont) : DEFAULT_ARTICLE_FONT;
 }

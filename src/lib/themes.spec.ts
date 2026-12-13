@@ -1,13 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import {
+  ARTICLE_FONT_OPTIONS,
   ARTICLE_WIDTH_OPTIONS,
   DARK_THEMES,
   DEFAULT_APPEARANCE,
+  DEFAULT_ARTICLE_FONT,
   DEFAULT_ARTICLE_WIDTH,
   DEFAULT_DARK_THEME,
   DEFAULT_LIGHT_THEME,
   LIGHT_THEMES,
   parseAppearance,
+  parseArticleFont,
   parseArticleWidth,
   parseDarkTheme,
   parseLightTheme
@@ -48,5 +51,14 @@ describe('theme parsers', () => {
     expect(DEFAULT_ARTICLE_WIDTH).toBe('standard');
     expect(parseArticleWidth(undefined)).toBe(DEFAULT_ARTICLE_WIDTH);
     expect(parseArticleWidth('huge')).toBe(DEFAULT_ARTICLE_WIDTH);
+  });
+
+  it('parses valid article fonts and falls back to ibm-plex-sans', () => {
+    for (const option of ARTICLE_FONT_OPTIONS) {
+      expect(parseArticleFont(option.id)).toBe(option.id);
+    }
+    expect(DEFAULT_ARTICLE_FONT).toBe('ibm-plex-sans');
+    expect(parseArticleFont(undefined)).toBe(DEFAULT_ARTICLE_FONT);
+    expect(parseArticleFont('comic-sans')).toBe(DEFAULT_ARTICLE_FONT);
   });
 });

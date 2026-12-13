@@ -1,6 +1,12 @@
 <script lang="ts">
   import '@fontsource-variable/ibm-plex-sans/index.css';
   import '@fontsource-variable/ibm-plex-sans/wght-italic.css';
+  import '@fontsource-variable/inter/index.css';
+  import '@fontsource-variable/inter/wght-italic.css';
+  import '@fontsource-variable/newsreader/index.css';
+  import '@fontsource-variable/newsreader/wght-italic.css';
+  import '@fontsource-variable/literata/index.css';
+  import '@fontsource-variable/literata/wght-italic.css';
   import '@fontsource-variable/jetbrains-mono/index.css';
   import '#lib/styles/theme.css';
   import { Tooltip } from 'bits-ui';
@@ -16,7 +22,8 @@
     appearance: data.theme,
     lightTheme: data.lightTheme,
     darkTheme: data.darkTheme,
-    articleWidth: data.articleWidth
+    articleWidth: data.articleWidth,
+    articleFont: data.articleFont
   }));
 </script>
 

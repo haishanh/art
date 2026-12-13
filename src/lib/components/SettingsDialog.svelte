@@ -4,10 +4,12 @@
   import type { ThemePreferences } from '#lib/theme.svelte.ts';
   import {
     APPEARANCE_OPTIONS,
+    ARTICLE_FONT_OPTIONS,
     ARTICLE_WIDTH_OPTIONS,
     DARK_THEMES,
     LIGHT_THEMES,
     type AppearanceMode,
+    type ArticleFont,
     type ArticleWidth,
     type DarkThemeId,
     type LightThemeId,
@@ -57,6 +59,10 @@
     if (value === 'standard' || value === 'wide' || value === 'full') {
       prefs.setArticleWidth(value as ArticleWidth);
     }
+  }
+
+  function handleArticleFontChange(value: string) {
+    prefs.setArticleFont(value as ArticleFont);
   }
 </script>
 
@@ -243,6 +249,37 @@
                     </span>
                     <span class="art-width-name">{option.name}</span>
                     <span class="art-width-sub">{option.description}</span>
+                  </RadioGroup.Item>
+                {/each}
+              </RadioGroup.Root>
+            </div>
+
+            <div class="art-reading-group">
+              <div class="art-reading-header">
+                <span class="art-reading-label" id="article-font-label">Font family</span>
+                <p class="art-reading-desc">
+                  Applied to article prose while keeping code monospace.
+                </p>
+              </div>
+
+              <RadioGroup.Root
+                value={prefs.articleFont}
+                onValueChange={handleArticleFontChange}
+                orientation="horizontal"
+                class="art-font-grid"
+                aria-labelledby="article-font-label"
+              >
+                {#each ARTICLE_FONT_OPTIONS as option (option.id)}
+                  <RadioGroup.Item value={option.id} class="art-font-card">
+                    <span
+                      class="art-font-sample"
+                      style:font-family={option.fontFamily}
+                      aria-hidden="true"
+                    >
+                      Aa
+                    </span>
+                    <span class="art-font-name">{option.name}</span>
+                    <span class="art-font-cat">{option.category}</span>
                   </RadioGroup.Item>
                 {/each}
               </RadioGroup.Root>
@@ -567,6 +604,70 @@
     line-height: 1.3;
   }
 
+  :global(.art-font-grid) {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.75rem;
+  }
+
+  :global(.art-font-card) {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.25rem;
+    padding: 0.7rem 0.5rem 0.65rem;
+    border: 1.5px solid var(--border);
+    border-radius: 0.65rem;
+    background: var(--surface-subtle);
+    color: var(--text);
+    font: inherit;
+    cursor: pointer;
+    outline: none;
+    transition:
+      transform 120ms ease,
+      box-shadow 120ms ease,
+      border-color 120ms ease,
+      background-color 120ms ease;
+  }
+
+  :global(.art-font-card:hover) {
+    transform: translateY(-1px);
+    border-color: var(--border-quote);
+  }
+
+  :global(.art-font-card:focus-visible) {
+    box-shadow: 0 0 0 2.5px var(--link);
+  }
+
+  :global(.art-font-card[data-state='checked']) {
+    border-color: var(--link);
+    background: color-mix(in srgb, var(--link) 8%, var(--surface-subtle));
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--link) 24%, transparent);
+  }
+
+  .art-font-sample {
+    font-size: 1.45rem;
+    font-weight: 500;
+    line-height: 1.2;
+    color: var(--text);
+  }
+
+  :global(.art-font-card[data-state='checked']) .art-font-sample {
+    color: var(--link);
+  }
+
+  .art-font-name {
+    font-size: 0.78rem;
+    font-weight: 500;
+    color: var(--text);
+    text-align: center;
+  }
+
+  .art-font-cat {
+    font-size: 0.7rem;
+    color: var(--text-muted);
+  }
+
   .art-appearance-row {
     display: flex;
     align-items: center;
@@ -818,6 +919,10 @@
 
     :global(.art-width-grid) {
       grid-template-columns: 1fr;
+    }
+
+    :global(.art-font-grid) {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
     }
   }
 </style>

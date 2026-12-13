@@ -90,6 +90,10 @@
     max-width: 248px;
   }
 
+  .artifact-body {
+    font-family: var(--font-reading);
+  }
+
   .artifact-layout.has-toc .artifact-body {
     grid-column: 2;
     grid-row: 2;
@@ -209,6 +213,7 @@
 
   .artifact-header :global(h1) {
     margin: 0 0 0.75rem;
+    font-family: var(--font-reading);
     font-size: 2rem;
     line-height: 1.25;
     letter-spacing: -0.02em;

@@ -10,14 +10,17 @@ import {
 import { getEnv } from '#lib/server/cf-env.ts';
 import {
   APPEARANCE_COOKIE,
+  ARTICLE_FONT_COOKIE,
   ARTICLE_WIDTH_COOKIE,
   DARK_THEME_COOKIE,
   DEFAULT_APPEARANCE,
+  DEFAULT_ARTICLE_FONT,
   DEFAULT_ARTICLE_WIDTH,
   DEFAULT_DARK_THEME,
   DEFAULT_LIGHT_THEME,
   LIGHT_THEME_COOKIE,
   parseAppearance,
+  parseArticleFont,
   parseArticleWidth,
   parseDarkTheme,
   parseLightTheme
@@ -87,10 +90,12 @@ export const handle: Handle = async ({ event, resolve }) => {
   const lightTheme = parseLightTheme(cookies.get(LIGHT_THEME_COOKIE));
   const darkTheme = parseDarkTheme(cookies.get(DARK_THEME_COOKIE));
   const articleWidth = parseArticleWidth(cookies.get(ARTICLE_WIDTH_COOKIE));
+  const articleFont = parseArticleFont(cookies.get(ARTICLE_FONT_COOKIE));
   event.locals.theme = theme;
   event.locals.lightTheme = lightTheme;
   event.locals.darkTheme = darkTheme;
   event.locals.articleWidth = articleWidth;
+  event.locals.articleFont = articleFont;
   event.locals.authenticated = false;
 
   const db = getEnv().DB;
@@ -169,7 +174,8 @@ export const handle: Handle = async ({ event, resolve }) => {
     ...(theme !== DEFAULT_APPEARANCE ? [`data-theme="${theme}"`] : []),
     ...(lightTheme !== DEFAULT_LIGHT_THEME ? [`data-light-theme="${lightTheme}"`] : []),
     ...(darkTheme !== DEFAULT_DARK_THEME ? [`data-dark-theme="${darkTheme}"`] : []),
-    ...(articleWidth !== DEFAULT_ARTICLE_WIDTH ? [`data-article-width="${articleWidth}"`] : [])
+    ...(articleWidth !== DEFAULT_ARTICLE_WIDTH ? [`data-article-width="${articleWidth}"`] : []),
+    ...(articleFont !== DEFAULT_ARTICLE_FONT ? [`data-article-font="${articleFont}"`] : [])
   ].join(' ');
 
   const response = await resolve(event, {

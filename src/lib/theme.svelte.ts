@@ -1,14 +1,17 @@
 import { MediaQuery } from 'svelte/reactivity';
 import {
   APPEARANCE_COOKIE,
+  ARTICLE_FONT_COOKIE,
   ARTICLE_WIDTH_COOKIE,
   DARK_THEME_COOKIE,
   DEFAULT_APPEARANCE,
+  DEFAULT_ARTICLE_FONT,
   DEFAULT_ARTICLE_WIDTH,
   DEFAULT_DARK_THEME,
   DEFAULT_LIGHT_THEME,
   LIGHT_THEME_COOKIE,
   type AppearanceMode,
+  type ArticleFont,
   type ArticleWidth,
   type DarkThemeId,
   type LightThemeId
@@ -19,6 +22,7 @@ export interface InitialThemePreferences {
   lightTheme: LightThemeId;
   darkTheme: DarkThemeId;
   articleWidth: ArticleWidth;
+  articleFont: ArticleFont;
 }
 
 const COOKIE_MAX_AGE = 31536000;
@@ -40,6 +44,7 @@ export class ThemePreferences {
   lightTheme: LightThemeId;
   darkTheme: DarkThemeId;
   articleWidth: ArticleWidth;
+  articleFont: ArticleFont;
   effectiveMode: 'light' | 'dark';
 
   constructor(getInitial: () => InitialThemePreferences) {
@@ -48,6 +53,7 @@ export class ThemePreferences {
     this.lightTheme = $derived<LightThemeId>(this.#getInitial().lightTheme);
     this.darkTheme = $derived<DarkThemeId>(this.#getInitial().darkTheme);
     this.articleWidth = $derived<ArticleWidth>(this.#getInitial().articleWidth);
+    this.articleFont = $derived<ArticleFont>(this.#getInitial().articleFont);
     this.effectiveMode = $derived<'light' | 'dark'>(
       this.appearance === 'system' ? (this.#darkMedia.current ? 'dark' : 'light') : this.appearance
     );
@@ -107,6 +113,19 @@ export class ThemePreferences {
       } else {
         document.documentElement.dataset.articleWidth = next;
         writeCookie(ARTICLE_WIDTH_COOKIE, next);
+      }
+    }
+  }
+
+  setArticleFont(next: ArticleFont) {
+    this.articleFont = next;
+    if (typeof document !== 'undefined') {
+      if (next === DEFAULT_ARTICLE_FONT) {
+        delete document.documentElement.dataset.articleFont;
+        writeCookie(ARTICLE_FONT_COOKIE, null);
+      } else {
+        document.documentElement.dataset.articleFont = next;
+        writeCookie(ARTICLE_FONT_COOKIE, next);
       }
     }
   }
