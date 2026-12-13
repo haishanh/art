@@ -1,12 +1,15 @@
 import { MediaQuery } from 'svelte/reactivity';
 import {
   APPEARANCE_COOKIE,
+  ARTICLE_WIDTH_COOKIE,
   DARK_THEME_COOKIE,
   DEFAULT_APPEARANCE,
+  DEFAULT_ARTICLE_WIDTH,
   DEFAULT_DARK_THEME,
   DEFAULT_LIGHT_THEME,
   LIGHT_THEME_COOKIE,
   type AppearanceMode,
+  type ArticleWidth,
   type DarkThemeId,
   type LightThemeId
 } from './themes.ts';
@@ -15,6 +18,7 @@ export interface InitialThemePreferences {
   appearance: AppearanceMode;
   lightTheme: LightThemeId;
   darkTheme: DarkThemeId;
+  articleWidth: ArticleWidth;
 }
 
 const COOKIE_MAX_AGE = 31536000;
@@ -35,6 +39,7 @@ export class ThemePreferences {
   appearance: AppearanceMode;
   lightTheme: LightThemeId;
   darkTheme: DarkThemeId;
+  articleWidth: ArticleWidth;
   effectiveMode: 'light' | 'dark';
 
   constructor(getInitial: () => InitialThemePreferences) {
@@ -42,6 +47,7 @@ export class ThemePreferences {
     this.appearance = $derived<AppearanceMode>(this.#getInitial().appearance);
     this.lightTheme = $derived<LightThemeId>(this.#getInitial().lightTheme);
     this.darkTheme = $derived<DarkThemeId>(this.#getInitial().darkTheme);
+    this.articleWidth = $derived<ArticleWidth>(this.#getInitial().articleWidth);
     this.effectiveMode = $derived<'light' | 'dark'>(
       this.appearance === 'system' ? (this.#darkMedia.current ? 'dark' : 'light') : this.appearance
     );
@@ -88,6 +94,19 @@ export class ThemePreferences {
       } else {
         document.documentElement.dataset.darkTheme = next;
         writeCookie(DARK_THEME_COOKIE, next);
+      }
+    }
+  }
+
+  setArticleWidth(next: ArticleWidth) {
+    this.articleWidth = next;
+    if (typeof document !== 'undefined') {
+      if (next === DEFAULT_ARTICLE_WIDTH) {
+        delete document.documentElement.dataset.articleWidth;
+        writeCookie(ARTICLE_WIDTH_COOKIE, null);
+      } else {
+        document.documentElement.dataset.articleWidth = next;
+        writeCookie(ARTICLE_WIDTH_COOKIE, next);
       }
     }
   }

@@ -15,7 +15,8 @@
   const prefs = new ThemePreferences(() => ({
     appearance: data.theme,
     lightTheme: data.lightTheme,
-    darkTheme: data.darkTheme
+    darkTheme: data.darkTheme,
+    articleWidth: data.articleWidth
   }));
 </script>
 

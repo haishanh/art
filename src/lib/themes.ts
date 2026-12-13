@@ -1,6 +1,13 @@
 export type AppearanceMode = 'system' | 'light' | 'dark';
 export type LightThemeId = 'paper' | 'warm' | 'alabaster' | 'sage';
 export type DarkThemeId = 'slate' | 'obsidian' | 'dusk' | 'espresso';
+export type ArticleWidth = 'standard' | 'wide' | 'full';
+
+export interface ArticleWidthOption {
+  id: ArticleWidth;
+  name: string;
+  description: string;
+}
 
 export interface ThemeOption<T extends string = string> {
   id: T;
@@ -16,10 +23,18 @@ export interface ThemeOption<T extends string = string> {
 export const APPEARANCE_COOKIE = 'theme';
 export const LIGHT_THEME_COOKIE = 'theme_light';
 export const DARK_THEME_COOKIE = 'theme_dark';
+export const ARTICLE_WIDTH_COOKIE = 'article_width';
 
 export const DEFAULT_APPEARANCE: AppearanceMode = 'system';
 export const DEFAULT_LIGHT_THEME: LightThemeId = 'paper';
 export const DEFAULT_DARK_THEME: DarkThemeId = 'obsidian';
+export const DEFAULT_ARTICLE_WIDTH: ArticleWidth = 'standard';
+
+export const ARTICLE_WIDTH_OPTIONS: readonly ArticleWidthOption[] = [
+  { id: 'standard', name: 'Standard', description: '860px reading column' },
+  { id: 'wide', name: 'Wide', description: '1100px for code & tables' },
+  { id: 'full', name: 'Full', description: 'Stretches to screen edges' }
+];
 
 export const APPEARANCE_OPTIONS: readonly { value: AppearanceMode; label: string }[] = [
   { value: 'system', label: 'System' },
@@ -115,6 +130,7 @@ export const DARK_THEMES: readonly ThemeOption<DarkThemeId>[] = [
 
 const LIGHT_THEME_IDS = new Set<string>(LIGHT_THEMES.map((t) => t.id));
 const DARK_THEME_IDS = new Set<string>(DARK_THEMES.map((t) => t.id));
+const ARTICLE_WIDTH_IDS = new Set<string>(ARTICLE_WIDTH_OPTIONS.map((w) => w.id));
 
 export function parseAppearance(raw: string | undefined): AppearanceMode {
   return raw === 'light' || raw === 'dark' ? raw : DEFAULT_APPEARANCE;
@@ -126,4 +142,8 @@ export function parseLightTheme(raw: string | undefined): LightThemeId {
 
 export function parseDarkTheme(raw: string | undefined): DarkThemeId {
   return raw && DARK_THEME_IDS.has(raw) ? (raw as DarkThemeId) : DEFAULT_DARK_THEME;
+}
+
+export function parseArticleWidth(raw: string | undefined): ArticleWidth {
+  return raw && ARTICLE_WIDTH_IDS.has(raw) ? (raw as ArticleWidth) : DEFAULT_ARTICLE_WIDTH;
 }

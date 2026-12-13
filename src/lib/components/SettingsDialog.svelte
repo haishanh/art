@@ -1,12 +1,14 @@
 <script lang="ts">
-  import { Check, ChevronsUpDown, Palette, Settings, X } from '@lucide/svelte';
+  import { BookOpen, Check, ChevronsUpDown, Palette, Settings, X } from '@lucide/svelte';
   import { Dialog, RadioGroup, Select, Tabs, mergeProps } from 'bits-ui';
   import type { ThemePreferences } from '#lib/theme.svelte.ts';
   import {
     APPEARANCE_OPTIONS,
+    ARTICLE_WIDTH_OPTIONS,
     DARK_THEMES,
     LIGHT_THEMES,
     type AppearanceMode,
+    type ArticleWidth,
     type DarkThemeId,
     type LightThemeId,
     type ThemeOption
@@ -20,6 +22,7 @@
   let { prefs }: Props = $props();
 
   let open = $state(false);
+  let activeSection = $state<'themes' | 'reading'>('themes');
   let activeModeTab = $state<'light' | 'dark'>('dark');
 
   const appearanceItems = APPEARANCE_OPTIONS.map((o) => ({ value: o.value, label: o.label }));
@@ -48,6 +51,12 @@
 
   function handleDarkThemeChange(value: string) {
     prefs.setDarkTheme(value as DarkThemeId);
+  }
+
+  function handleArticleWidthChange(value: string) {
+    if (value === 'standard' || value === 'wide' || value === 'full') {
+      prefs.setArticleWidth(value as ArticleWidth);
+    }
   }
 </script>
 
@@ -102,37 +111,39 @@
   <Dialog.Portal>
     <Dialog.Overlay class="art-settings-overlay" />
     <Dialog.Content class="art-settings-content">
-      <div class="art-settings-layout">
+      <Tabs.Root
+        value={activeSection}
+        onValueChange={(v) => {
+          if (v === 'themes' || v === 'reading') activeSection = v;
+        }}
+        orientation="vertical"
+        class="art-settings-layout"
+      >
         <aside class="art-settings-sidebar">
           <Dialog.Title class="art-settings-title">Settings</Dialog.Title>
-          <div
-            class="art-settings-nav"
-            role="tablist"
-            aria-orientation="vertical"
-            aria-label="Settings sections"
-          >
-            <button
-              type="button"
-              role="tab"
-              aria-selected="true"
-              class="art-settings-nav-item"
-              data-active="true"
-            >
+          <Tabs.List class="art-settings-nav" aria-label="Settings sections">
+            <Tabs.Trigger value="themes" class="art-settings-nav-item">
               <Palette size={16} strokeWidth={1.9} aria-hidden="true" />
               <span>Themes</span>
-            </button>
-          </div>
+            </Tabs.Trigger>
+            <Tabs.Trigger value="reading" class="art-settings-nav-item">
+              <BookOpen size={16} strokeWidth={1.9} aria-hidden="true" />
+              <span>Reading</span>
+            </Tabs.Trigger>
+          </Tabs.List>
         </aside>
 
         <div class="art-settings-main">
           <div class="art-settings-section-header">
-            <h3 class="art-settings-section-title">Themes</h3>
+            <h3 class="art-settings-section-title">
+              {activeSection === 'themes' ? 'Themes' : 'Reading'}
+            </h3>
             <Dialog.Close class="art-settings-close" aria-label="Close settings">
               <X size={16} strokeWidth={2} aria-hidden="true" />
             </Dialog.Close>
           </div>
 
-          <div class="art-settings-body">
+          <Tabs.Content value="themes" class="art-settings-body">
             <div class="art-appearance-row">
               <span class="art-appearance-label" id="appearance-select-label">Appearance:</span>
               <Select.Root
@@ -203,9 +214,42 @@
                 {/if}
               </div>
             </Tabs.Root>
-          </div>
+          </Tabs.Content>
+
+          <Tabs.Content value="reading" class="art-settings-body">
+            <div class="art-reading-group">
+              <div class="art-reading-header">
+                <span class="art-reading-label" id="article-width-label">Article width</span>
+                <p class="art-reading-desc">
+                  Choose how wide articles expand on desktop and laptop screens.
+                </p>
+              </div>
+
+              <RadioGroup.Root
+                value={prefs.articleWidth}
+                onValueChange={handleArticleWidthChange}
+                orientation="horizontal"
+                class="art-width-grid"
+                aria-labelledby="article-width-label"
+              >
+                {#each ARTICLE_WIDTH_OPTIONS as option (option.id)}
+                  <RadioGroup.Item value={option.id} class="art-width-card">
+                    <span class="art-width-preview" data-width={option.id} aria-hidden="true">
+                      <span class="art-width-col">
+                        <span class="art-width-line art-width-line-title"></span>
+                        <span class="art-width-line"></span>
+                        <span class="art-width-line art-width-line-short"></span>
+                      </span>
+                    </span>
+                    <span class="art-width-name">{option.name}</span>
+                    <span class="art-width-sub">{option.description}</span>
+                  </RadioGroup.Item>
+                {/each}
+              </RadioGroup.Root>
+            </div>
+          </Tabs.Content>
         </div>
-      </div>
+      </Tabs.Root>
     </Dialog.Content>
   </Dialog.Portal>
 </Dialog.Root>
@@ -262,7 +306,7 @@
     outline: none;
   }
 
-  .art-settings-layout {
+  :global(.art-settings-layout) {
     display: flex;
     min-height: 310px;
   }
@@ -285,13 +329,13 @@
     color: var(--text-muted);
   }
 
-  .art-settings-nav {
+  :global(.art-settings-nav) {
     display: flex;
     flex-direction: column;
     gap: 0.25rem;
   }
 
-  .art-settings-nav-item {
+  :global(.art-settings-nav-item) {
     display: flex;
     align-items: center;
     gap: 0.55rem;
@@ -311,12 +355,14 @@
       background-color 120ms ease;
   }
 
-  .art-settings-nav-item:hover {
+  :global(.art-settings-nav-item:hover),
+  :global(.art-settings-nav-item:focus-visible) {
     color: var(--text);
     background: var(--surface-subtle);
+    outline: none;
   }
 
-  .art-settings-nav-item[data-active='true'] {
+  :global(.art-settings-nav-item[data-state='active']) {
     background: color-mix(in srgb, var(--link) 14%, transparent);
     color: var(--link);
   }
@@ -367,10 +413,158 @@
     outline: none;
   }
 
-  .art-settings-body {
+  :global(.art-settings-body) {
     display: flex;
     flex-direction: column;
     gap: 1.15rem;
+    outline: none;
+  }
+
+  :global(.art-settings-body[hidden]) {
+    display: none;
+  }
+
+  .art-reading-group {
+    display: flex;
+    flex-direction: column;
+    gap: 0.85rem;
+  }
+
+  .art-reading-header {
+    display: flex;
+    flex-direction: column;
+    gap: 0.2rem;
+  }
+
+  .art-reading-label {
+    font-size: 0.875rem;
+    font-weight: 500;
+    color: var(--text);
+  }
+
+  .art-reading-desc {
+    margin: 0;
+    font-size: 0.8rem;
+    color: var(--text-muted);
+  }
+
+  :global(.art-width-grid) {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.85rem;
+  }
+
+  :global(.art-width-card) {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 0;
+    border: none;
+    background: transparent;
+    color: var(--text);
+    font: inherit;
+    cursor: pointer;
+    outline: none;
+  }
+
+  .art-width-preview {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    height: 4.5rem;
+    padding: 0.6rem;
+    box-sizing: border-box;
+    border: 1.5px solid var(--border);
+    border-radius: 0.65rem;
+    background: var(--surface-subtle);
+    transition:
+      transform 120ms ease,
+      box-shadow 120ms ease,
+      border-color 120ms ease;
+  }
+
+  .art-width-col {
+    display: flex;
+    flex-direction: column;
+    gap: 0.3rem;
+    height: 100%;
+    justify-content: center;
+  }
+
+  .art-width-preview[data-width='standard'] .art-width-col {
+    width: 52%;
+  }
+
+  .art-width-preview[data-width='wide'] .art-width-col {
+    width: 74%;
+  }
+
+  .art-width-preview[data-width='full'] .art-width-col {
+    width: 100%;
+  }
+
+  .art-width-line {
+    display: block;
+    height: 4px;
+    width: 100%;
+    border-radius: 9999px;
+    background: var(--border-quote);
+  }
+
+  .art-width-line-title {
+    height: 5px;
+    width: 65%;
+    background: var(--text-muted);
+  }
+
+  .art-width-line-short {
+    width: 78%;
+  }
+
+  :global(.art-width-card:hover) .art-width-preview {
+    transform: translateY(-1px);
+  }
+
+  :global(.art-width-card:focus-visible) .art-width-preview {
+    box-shadow: 0 0 0 2.5px var(--link);
+  }
+
+  :global(.art-width-card[data-state='checked']) .art-width-preview {
+    border-color: var(--link);
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--link) 28%, transparent);
+  }
+
+  :global(.art-width-card[data-state='checked']) .art-width-line-title {
+    background: var(--link);
+  }
+
+  .art-width-name {
+    padding: 0.14rem 0.55rem;
+    border-radius: 0.35rem;
+    font-size: 0.8rem;
+    font-weight: 500;
+    color: var(--text-muted);
+    transition:
+      color 120ms ease,
+      background-color 120ms ease;
+  }
+
+  :global(.art-width-card:hover) .art-width-name {
+    color: var(--text);
+  }
+
+  :global(.art-width-card[data-state='checked']) .art-width-name {
+    background: var(--link);
+    color: #ffffff;
+  }
+
+  .art-width-sub {
+    font-size: 0.72rem;
+    color: var(--text-muted);
+    text-align: center;
+    line-height: 1.3;
   }
 
   .art-appearance-row {
@@ -591,7 +785,7 @@
   }
 
   @media (max-width: 580px) {
-    .art-settings-layout {
+    :global(.art-settings-layout) {
       flex-direction: column;
       min-height: 0;
     }
@@ -610,16 +804,20 @@
       padding: 0;
     }
 
-    .art-settings-nav {
+    :global(.art-settings-nav) {
       flex-direction: row;
     }
 
-    .art-settings-nav-item {
+    :global(.art-settings-nav-item) {
       width: auto;
     }
 
     :global(.art-theme-grid) {
       grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    :global(.art-width-grid) {
+      grid-template-columns: 1fr;
     }
   }
 </style>

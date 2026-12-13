@@ -1,11 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import {
+  ARTICLE_WIDTH_OPTIONS,
   DARK_THEMES,
   DEFAULT_APPEARANCE,
+  DEFAULT_ARTICLE_WIDTH,
   DEFAULT_DARK_THEME,
   DEFAULT_LIGHT_THEME,
   LIGHT_THEMES,
   parseAppearance,
+  parseArticleWidth,
   parseDarkTheme,
   parseLightTheme
 } from './themes.ts';
@@ -36,5 +39,14 @@ describe('theme parsers', () => {
     expect(parseDarkTheme('obsidian')).toBe('obsidian');
     expect(parseDarkTheme(undefined)).toBe(DEFAULT_DARK_THEME);
     expect(parseDarkTheme('unknown')).toBe(DEFAULT_DARK_THEME);
+  });
+
+  it('parses valid article widths and falls back to standard', () => {
+    for (const option of ARTICLE_WIDTH_OPTIONS) {
+      expect(parseArticleWidth(option.id)).toBe(option.id);
+    }
+    expect(DEFAULT_ARTICLE_WIDTH).toBe('standard');
+    expect(parseArticleWidth(undefined)).toBe(DEFAULT_ARTICLE_WIDTH);
+    expect(parseArticleWidth('huge')).toBe(DEFAULT_ARTICLE_WIDTH);
   });
 });

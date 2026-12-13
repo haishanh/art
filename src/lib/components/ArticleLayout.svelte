@@ -38,7 +38,7 @@
 
 <style>
   .artifact-layout {
-    max-width: 860px;
+    max-width: var(--article-max-width, 860px);
     margin: 0 auto;
     padding: 2.5rem 1.5rem 4rem;
     font-family: 'IBM Plex Sans Variable', system-ui, sans-serif;
@@ -46,10 +46,16 @@
     line-height: 1.7;
   }
 
+  :global(:root[data-article-width='full']) .artifact-layout {
+    max-width: none;
+    padding-left: 4rem;
+    padding-right: 2rem;
+  }
+
   .artifact-layout.has-toc {
     max-width: none;
     display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 860px) minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr) minmax(0, var(--article-max-width, 860px)) minmax(0, 1fr);
     column-gap: 2.5rem;
     align-items: start;
   }
@@ -90,6 +96,60 @@
     min-width: 0;
   }
 
+  /* Full width: stretch from left button clearance to right TOC */
+  :global(:root[data-article-width='full']) .artifact-layout.has-toc {
+    grid-template-columns: minmax(0, 1fr) 240px;
+    padding-left: 4rem;
+    padding-right: 1.5rem;
+  }
+
+  :global(:root[data-article-width='full']) .artifact-layout.has-toc .artifact-header,
+  :global(:root[data-article-width='full']) .artifact-layout.has-toc .artifact-body {
+    grid-column: 1;
+  }
+
+  :global(:root[data-article-width='full']) .artifact-layout.has-toc .toc-sidebar {
+    grid-column: 2;
+  }
+
+  /* Wide preset on screens under 1680px: drop the mirrored left gutter */
+  @media (max-width: 1680px) {
+    :global(:root[data-article-width='wide']) .artifact-layout.has-toc {
+      grid-template-columns: minmax(0, var(--article-max-width, 1100px)) 240px;
+      justify-content: center;
+      padding-left: 4rem;
+      padding-right: 1.5rem;
+    }
+
+    :global(:root[data-article-width='wide']) .artifact-layout.has-toc .artifact-header,
+    :global(:root[data-article-width='wide']) .artifact-layout.has-toc .artifact-body {
+      grid-column: 1;
+    }
+
+    :global(:root[data-article-width='wide']) .artifact-layout.has-toc .toc-sidebar {
+      grid-column: 2;
+    }
+  }
+
+  /* Laptop screens: collapse the empty left gutter so article + TOC both breathe */
+  @media (max-width: 1440px) {
+    .artifact-layout.has-toc {
+      grid-template-columns: minmax(0, var(--article-max-width, 860px)) 240px;
+      justify-content: center;
+      padding-left: 4rem;
+      padding-right: 1.5rem;
+    }
+
+    .artifact-layout.has-toc .artifact-header,
+    .artifact-layout.has-toc .artifact-body {
+      grid-column: 1;
+    }
+
+    .artifact-layout.has-toc .toc-sidebar {
+      grid-column: 2;
+    }
+  }
+
   .toc-mobile {
     display: none;
     margin-bottom: 1.5rem;
@@ -110,10 +170,20 @@
     margin-top: 0.75rem;
   }
 
-  @media (max-width: 1200px) {
-    .artifact-layout.has-toc {
+  @media (max-width: 1024px) {
+    .artifact-layout.has-toc,
+    :global(:root[data-article-width='wide']) .artifact-layout.has-toc {
       display: block;
-      max-width: 860px;
+      max-width: var(--article-max-width, 860px);
+      padding-left: 1.5rem;
+      padding-right: 1.5rem;
+    }
+
+    :global(:root[data-article-width='full']) .artifact-layout.has-toc {
+      display: block;
+      max-width: none;
+      padding-left: 4rem;
+      padding-right: 2rem;
     }
 
     .toc-sidebar {
@@ -122,6 +192,14 @@
 
     .toc-mobile {
       display: block;
+    }
+  }
+
+  @media (max-width: 640px) {
+    :global(:root[data-article-width='full']) .artifact-layout,
+    :global(:root[data-article-width='full']) .artifact-layout.has-toc {
+      padding-left: 1.5rem;
+      padding-right: 1.5rem;
     }
   }
 
