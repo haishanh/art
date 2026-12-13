@@ -122,6 +122,9 @@
             <a
               {...props}
               href="{rawMdPath}?download=1"
+              download="{data.artifact.id}.md"
+              data-sveltekit-reload
+              data-sveltekit-preload-data="off"
               class="icon-action"
               aria-label="Download markdown"
             >
