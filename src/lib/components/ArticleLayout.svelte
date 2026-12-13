@@ -8,7 +8,7 @@
   interface Props {
     toc: TocItem[];
     html?: string;
-    htmlArtifact?: { source: string; title: string };
+    htmlArtifact?: { source: string; title: string; openHref?: string };
     header: Snippet;
   }
 
@@ -35,7 +35,11 @@
 
   <div class="artifact-body">
     {#if htmlArtifact}
-      <HtmlArtifactFrame source={htmlArtifact.source} title={htmlArtifact.title} />
+      <HtmlArtifactFrame
+        source={htmlArtifact.source}
+        title={htmlArtifact.title}
+        openHref={htmlArtifact.openHref}
+      />
     {:else}
       <MarkdownBody {html} />
     {/if}

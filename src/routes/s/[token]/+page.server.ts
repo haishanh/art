@@ -34,7 +34,11 @@ export const load: PageServerLoad = async ({ params, url, request, locals, platf
     share.kind === 'html'
       ? {
           html: undefined,
-          htmlArtifact: { source: rewritten, title: share.title },
+          htmlArtifact: {
+            source: rewritten,
+            title: share.title,
+            openHref: `/s/${encodeURIComponent(share.token)}.html`
+          },
           toc: []
         }
       : await renderMarkdown(rewritten).then((r) => ({

@@ -1,6 +1,16 @@
 <script lang="ts">
   import { page } from '$app/state';
-  import { AlertTriangle, Check, Code, Copy, Eye, Maximize2, RotateCcw, X } from '@lucide/svelte';
+  import {
+    AlertTriangle,
+    Check,
+    Code,
+    Copy,
+    ExternalLink,
+    Eye,
+    Maximize2,
+    RotateCcw,
+    X
+  } from '@lucide/svelte';
   import { Dialog } from 'bits-ui';
   import type { Attachment } from 'svelte/attachments';
   import { observeThemeChanges, readThemeTokens } from '#lib/theme-tokens.ts';
@@ -16,9 +26,10 @@
     source: string;
     title?: string;
     showSourceToggle?: boolean;
+    openHref?: string;
   }
 
-  let { source, title = 'HTML artifact', showSourceToggle = true }: Props = $props();
+  let { source, title = 'HTML artifact', showSourceToggle = true, openHref }: Props = $props();
 
   const frameId = $props.id();
 
@@ -299,6 +310,21 @@ ${bridgeScript}
           <Maximize2 size={14} strokeWidth={2} aria-hidden="true" />
           <span class="html-action-label">Expand</span>
         </button>
+        {#if openHref}
+          <a
+            href={openHref}
+            target="_blank"
+            rel="noopener noreferrer"
+            data-sveltekit-reload
+            data-sveltekit-preload-data="off"
+            class="html-action-btn"
+            aria-label="Open in new tab"
+            title="Open in new tab"
+          >
+            <ExternalLink size={14} strokeWidth={2} aria-hidden="true" />
+            <span class="html-action-label">Open</span>
+          </a>
+        {/if}
       {/if}
     </div>
   </div>
@@ -447,6 +473,7 @@ ${bridgeScript}
     font: inherit;
     font-size: 0.78rem;
     font-weight: 500;
+    text-decoration: none;
     cursor: pointer;
     transition:
       color 120ms ease,

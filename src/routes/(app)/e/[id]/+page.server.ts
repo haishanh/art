@@ -23,7 +23,11 @@ export const load: PageServerLoad = async ({ params, url }) => {
     artifact.kind === 'html'
       ? Promise.resolve({
           html: undefined,
-          htmlArtifact: { source: artifact.content, title: artifact.title },
+          htmlArtifact: {
+            source: artifact.content,
+            title: artifact.title,
+            openHref: `/e/${encodeURIComponent(artifact.id)}.html`
+          },
           toc: []
         })
       : renderMarkdown(artifact.content).then((r) => ({
