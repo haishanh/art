@@ -11,7 +11,7 @@
   <meta name="robots" content="noindex, nofollow" />
 </svelte:head>
 
-<ArticleLayout toc={data.toc} html={data.html}>
+<ArticleLayout toc={data.toc} html={data.html} htmlArtifact={data.htmlArtifact}>
   {#snippet header()}
     <div class="snapshot-bar">
       <span class="snapshot-badge">Shared snapshot</span>

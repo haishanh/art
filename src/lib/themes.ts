@@ -202,3 +202,105 @@ export function parseArticleWidth(raw: string | undefined): ArticleWidth {
 export function parseArticleFont(raw: string | undefined): ArticleFont {
   return raw && ARTICLE_FONT_IDS.has(raw) ? (raw as ArticleFont) : DEFAULT_ARTICLE_FONT;
 }
+
+export const LIGHT_THEME_TOKENS: Record<LightThemeId, Record<string, string>> = {
+  paper: {
+    '--bg': '#ffffff',
+    '--text': '#18181b',
+    '--text-muted': '#71717a',
+    '--border': '#e4e4e7',
+    '--border-subtle': '#f4f4f5',
+    '--border-quote': '#d4d4d8',
+    '--surface': '#f4f4f5',
+    '--surface-subtle': '#fafafa',
+    '--link': '#2563eb',
+    '--code-bg': '#f4f4f5'
+  },
+  warm: {
+    '--bg': '#f8f4ec',
+    '--text': '#2c241b',
+    '--text-muted': '#786a58',
+    '--border': '#e2d8c5',
+    '--border-subtle': '#efe8db',
+    '--border-quote': '#cfc1a9',
+    '--surface': '#efe8db',
+    '--surface-subtle': '#f4efe4',
+    '--link': '#b45309',
+    '--code-bg': '#ede5d6'
+  },
+  alabaster: {
+    '--bg': '#f4f6f8',
+    '--text': '#1e242b',
+    '--text-muted': '#5f6c7b',
+    '--border': '#d6dee6',
+    '--border-subtle': '#e8edf2',
+    '--border-quote': '#bcc8d4',
+    '--surface': '#e8edf2',
+    '--surface-subtle': '#eef2f6',
+    '--link': '#0284c7',
+    '--code-bg': '#e5ebf1'
+  },
+  sage: {
+    '--bg': '#f4f7f4',
+    '--text': '#1c261f',
+    '--text-muted': '#58695d',
+    '--border': '#d2dfd4',
+    '--border-subtle': '#e6efe7',
+    '--border-quote': '#b7c9ba',
+    '--surface': '#e7efe8',
+    '--surface-subtle': '#eef4ef',
+    '--link': '#15803d',
+    '--code-bg': '#e4ede5'
+  }
+};
+
+export const DARK_THEME_TOKENS: Record<DarkThemeId, Record<string, string>> = {
+  obsidian: {
+    '--bg': '#0c0c0f',
+    '--text': '#f4f4f5',
+    '--text-muted': '#a1a1aa',
+    '--border': '#27272a',
+    '--border-subtle': '#1f1f23',
+    '--border-quote': '#3f3f46',
+    '--surface': '#18181b',
+    '--surface-subtle': '#141417',
+    '--link': '#60a5fa',
+    '--code-bg': '#27272a'
+  },
+  slate: {
+    '--bg': '#191c1e',
+    '--text': '#f4f4f5',
+    '--text-muted': '#a1a1aa',
+    '--border': '#2f353a',
+    '--border-subtle': '#252a2e',
+    '--border-quote': '#424a51',
+    '--surface': '#262b2f',
+    '--surface-subtle': '#202427',
+    '--link': '#60a5fa',
+    '--code-bg': '#262b2f'
+  },
+  dusk: {
+    '--bg': '#151926',
+    '--text': '#e6ebf5',
+    '--text-muted': '#94a0b8',
+    '--border': '#2d354f',
+    '--border-subtle': '#232a40',
+    '--border-quote': '#424d70',
+    '--surface': '#1f2538',
+    '--surface-subtle': '#1a2030',
+    '--link': '#818cf8',
+    '--code-bg': '#232a40'
+  },
+  espresso: {
+    '--bg': '#1c1917',
+    '--text': '#f5f0eb',
+    '--text-muted': '#a89f96',
+    '--border': '#3b3532',
+    '--border-subtle': '#2e2926',
+    '--border-quote': '#524a45',
+    '--surface': '#292524',
+    '--surface-subtle': '#231f1d',
+    '--link': '#f59e0b',
+    '--code-bg': '#2c2725'
+  }
+};

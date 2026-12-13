@@ -50,7 +50,7 @@
     <section class="empty-state">
       <p>No previous revisions yet.</p>
       <p class="empty-hint">
-        A snapshot is saved automatically whenever this artifact's title, tags, or Markdown content is
+        A snapshot is saved automatically whenever this artifact's title, tags, or content is
         edited.
       </p>
     </section>
@@ -137,7 +137,11 @@
             {#if !data.diff || data.diff.hunks.length === 0}
               <p class="no-diff">Markdown content is identical to the current version.</p>
             {:else}
-              <div class="diff-box" role="region" aria-label="Line diff compared to current version">
+              <div
+                class="diff-box"
+                role="region"
+                aria-label="Line diff compared to current version"
+              >
                 <div class="diff-legend">
                   Showing changes from <strong>Revision #{data.selected.id}</strong> →
                   <strong>Current</strong>

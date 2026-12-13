@@ -184,6 +184,9 @@
             <a href="/e/{encodeURIComponent(artifact.id)}" class="artifact-title-link">
               {artifact.title}
             </a>
+            {#if artifact.kind === 'html'}
+              <span class="kind-badge" title="Standalone HTML artifact">HTML</span>
+            {/if}
           </div>
           {#if artifact.snippet}
             <p class="artifact-snippet">
@@ -468,6 +471,22 @@
     display: inline-flex;
     align-items: center;
     color: var(--link);
+    flex-shrink: 0;
+  }
+
+  .kind-badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.1rem 0.42rem;
+    border: 1px solid var(--border);
+    border-radius: 0.35rem;
+    background: var(--surface-subtle);
+    color: var(--text-muted);
+    font-family:
+      'JetBrains Mono Variable', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 0.68rem;
+    font-weight: 600;
+    letter-spacing: 0.03em;
     flex-shrink: 0;
   }
 

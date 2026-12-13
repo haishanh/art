@@ -1,5 +1,6 @@
 import { McpServer, ResourceTemplate } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
+import { ARTIFACT_KINDS } from '#lib/artifact-kind.ts';
 import {
   ALLOWED_IMAGE_TYPES,
   type Artifact,
@@ -42,6 +43,7 @@ const MCP_INSTRUCTIONS = [
   'Markdown Artifacts server (Cloudflare D1 + R2).',
   '- The artifact `title` is already rendered as the page <h1>; start `content` headings at `##` instead of repeating the title as `#`.',
   '- Supported Markdown: GFM (tables, task lists, strikethrough, footnotes), GitHub callouts (`> [!NOTE]`, `TIP`, `IMPORTANT`, `WARNING`, `CAUTION`), KaTeX math (`$...$` and `$$...$$`), Mermaid diagrams (```mermaid), and Shiki syntax highlighting.',
+  '- Standalone HTML artifacts: pass `kind: "html"` with self-contained HTML/CSS/JS (no external CDN requests — rendered in an offline-CSP sandboxed iframe). Use the injected theme CSS variables (`--bg`, `--text`, `--text-muted`, `--border`, `--border-subtle`, `--surface`, `--surface-subtle`, `--link`, `--code-bg`) so the presentation adapts automatically to the user\'s active light/dark theme.',
   '- Prefer `patch_artifact` over `update_artifact` for incremental edits so you do not resend the entire document.',
   '- Pass `upsert: true` to `create_artifact` when writing to a known slug that may already exist.'
 ].join('\n');
@@ -55,6 +57,7 @@ function artifactWriteSummary(origin: string, artifact: Artifact) {
   return {
     id: artifact.id,
     title: artifact.title,
+    kind: artifact.kind,
     tags: artifact.tags,
     pinned: artifact.pinned,
     created_at: artifact.created_at,
@@ -131,7 +134,9 @@ export function createMcpServer({ db, images, origin }: McpServerContext): McpSe
         include_content: z
           .boolean()
           .optional()
-          .describe('Include markdown content in response (default true; set false for metadata + headings only)'),
+          .describe(
+            'Include markdown content in response (default true; set false for metadata + headings only)'
+          ),
         start_line: z
           .number()
           .int()
@@ -208,7 +213,15 @@ export function createMcpServer({ db, images, origin }: McpServerContext): McpSe
             'Optional custom slug/ID (lowercased; characters outside a-z, 0-9, "-", "_" become "-"; must include at least one alphanumeric character; auto-generated UUID if omitted)'
           ),
         title: z.string().min(1).describe('Artifact title (rendered as page <h1>)'),
-        content: z.string().describe('Markdown content (start headings at ##)'),
+        kind: z
+          .enum(ARTIFACT_KINDS)
+          .optional()
+          .describe('Artifact format: "markdown" (default) or "html" (standalone HTML/CSS/JS)'),
+        content: z
+          .string()
+          .describe(
+            'Markdown content (start headings at ##) or self-contained HTML when kind is "html"'
+          ),
         tags: z.array(z.string()).optional().describe('Optional list of tags'),
         pinned: z
           .boolean()
@@ -257,13 +270,14 @@ export function createMcpServer({ db, images, origin }: McpServerContext): McpSe
       inputSchema: {
         id: z.string().min(1).describe('Artifact ID'),
         title: z.string().min(1).optional().describe('New title'),
-        content: z.string().optional().describe('New markdown content'),
+        kind: z.enum(ARTIFACT_KINDS).optional().describe('Artifact format: "markdown" or "html"'),
+        content: z.string().optional().describe('New content (markdown or standalone HTML)'),
         tags: z.array(z.string()).optional().describe('Replacement list of tags'),
         pinned: z.boolean().optional().describe('Pin or unpin the artifact')
       }
     },
-    async ({ id, title, content, tags, pinned }) => {
-      const updated = await updateArtifact(db, id, { title, content, tags, pinned });
+    async ({ id, title, kind, content, tags, pinned }) => {
+      const updated = await updateArtifact(db, id, { title, kind, content, tags, pinned });
       if (!updated) {
         return errorResult(`Artifact "${id}" not found.`);
       }
@@ -372,12 +386,16 @@ export function createMcpServer({ db, images, origin }: McpServerContext): McpSe
           .string()
           .min(1)
           .optional()
-          .describe('Base64-encoded image bytes (data URI prefix optional; mutually exclusive with source_url)'),
+          .describe(
+            'Base64-encoded image bytes (data URI prefix optional; mutually exclusive with source_url)'
+          ),
         source_url: z
           .string()
           .url()
           .optional()
-          .describe('Public HTTP(S) image URL to fetch and store directly in R2 (mutually exclusive with data_base64)'),
+          .describe(
+            'Public HTTP(S) image URL to fetch and store directly in R2 (mutually exclusive with data_base64)'
+          ),
         content_type: z
           .enum(ALLOWED_IMAGE_TYPES)
           .optional()

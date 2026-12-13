@@ -9,8 +9,8 @@ export const GET: RequestHandler = async ({ params, url }) => {
   }
 
   const artifact = await getArtifact(db, params.id);
-  if (!artifact) {
-    return new Response(`Artifact "${params.id}" not found.`, { status: 404 });
+  if (!artifact || artifact.kind !== 'markdown') {
+    return new Response(`Markdown artifact "${params.id}" not found.`, { status: 404 });
   }
 
   const headers = new Headers({

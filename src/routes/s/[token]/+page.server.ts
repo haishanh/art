@@ -30,15 +30,28 @@ export const load: PageServerLoad = async ({ params, url, request, locals, platf
   }
 
   const rewritten = rewriteShareImagePaths(share.content, share.token, share.image_keys);
-  const { html, toc } = await renderMarkdown(rewritten);
+  const rendered =
+    share.kind === 'html'
+      ? {
+          html: undefined,
+          htmlArtifact: { source: rewritten, title: share.title },
+          toc: []
+        }
+      : await renderMarkdown(rewritten).then((r) => ({
+          html: r.html,
+          htmlArtifact: undefined,
+          toc: r.toc
+        }));
 
   return {
     share: {
       title: share.title,
+      kind: share.kind,
       created_at: share.created_at,
       expires_at: share.expires_at
     },
-    html,
-    toc
+    html: rendered.html,
+    htmlArtifact: rendered.htmlArtifact,
+    toc: rendered.toc
   };
 };

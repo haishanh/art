@@ -1,10 +1,17 @@
 <script lang="ts">
   import { ArrowLeft } from '@lucide/svelte';
+  import { RadioGroup } from 'bits-ui';
+  import { parseArtifactKind, type ArtifactKind } from '#lib/artifact-kind.ts';
+  import HtmlArtifactFrame from '#lib/components/HtmlArtifactFrame.svelte';
   import MarkdownEditor from '#lib/components/MarkdownEditor.svelte';
   import type { PageProps } from './$types';
 
   let { form }: PageProps = $props();
   let content = $derived(form?.content ?? '');
+  let kind = $derived<ArtifactKind>(
+    parseArtifactKind(form && 'kind' in form && typeof form.kind === 'string' ? form.kind : null)
+  );
+  let htmlTab = $state<'write' | 'preview'>('write');
 </script>
 
 <svelte:head>
@@ -62,14 +69,74 @@
     </div>
 
     <div class="field">
-      <label for="content">Markdown</label>
-      <MarkdownEditor
-        id="content"
-        name="content"
-        rows={18}
-        placeholder="# Heading&#10;&#10;Write markdown here…"
-        bind:value={content}
-      />
+      <span class="field-label" id="format-label">Format</span>
+      <input type="hidden" name="kind" value={kind} />
+      <RadioGroup.Root
+        value={kind}
+        onValueChange={(v) => {
+          kind = parseArtifactKind(v);
+        }}
+        orientation="horizontal"
+        class="kind-picker"
+        aria-labelledby="format-label"
+      >
+        <RadioGroup.Item value="markdown" class="kind-option">Markdown</RadioGroup.Item>
+        <RadioGroup.Item value="html" class="kind-option">HTML</RadioGroup.Item>
+      </RadioGroup.Root>
+    </div>
+
+    <div class="field">
+      {#if kind === 'html'}
+        <div class="code-field-head">
+          <label for="content">HTML</label>
+          <div class="code-tabs" role="tablist" aria-label="HTML editor mode">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={htmlTab === 'write'}
+              class={['code-tab', htmlTab === 'write' && 'active']}
+              onclick={() => (htmlTab = 'write')}
+            >
+              Write
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={htmlTab === 'preview'}
+              class={['code-tab', htmlTab === 'preview' && 'active']}
+              onclick={() => (htmlTab = 'preview')}
+            >
+              Preview
+            </button>
+          </div>
+        </div>
+        {#if htmlTab === 'preview'}
+          <input type="hidden" name="content" value={content} />
+          <HtmlArtifactFrame
+            source={content}
+            title={form?.title || 'HTML preview'}
+            showSourceToggle={false}
+          />
+        {:else}
+          <textarea
+            id="content"
+            name="content"
+            rows={18}
+            class="html-textarea"
+            spellcheck="false"
+            placeholder="<!doctype html>&#10;<html>&#10;  <body>&#10;    <h1>Hello</h1>&#10;  </body>&#10;</html>"
+            bind:value={content}></textarea>
+        {/if}
+      {:else}
+        <label for="content">Markdown</label>
+        <MarkdownEditor
+          id="content"
+          name="content"
+          rows={18}
+          placeholder="# Heading&#10;&#10;Write markdown here…"
+          bind:value={content}
+        />
+      {/if}
     </div>
 
     <div class="actions">
@@ -137,10 +204,102 @@
     gap: 0.4rem;
   }
 
-  .field label {
+  .field label,
+  .field-label {
     font-size: 0.85rem;
     font-weight: 500;
     color: var(--text);
+  }
+
+  :global(.kind-picker) {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    width: fit-content;
+    padding: 0.2rem;
+    border: 1px solid var(--border);
+    border-radius: 0.55rem;
+    background: var(--surface-subtle);
+  }
+
+  :global(.kind-option) {
+    padding: 0.32rem 0.75rem;
+    border: none;
+    border-radius: 0.38rem;
+    background: transparent;
+    color: var(--text-muted);
+    font: inherit;
+    font-size: 0.82rem;
+    font-weight: 500;
+    cursor: pointer;
+    transition:
+      color 120ms ease,
+      background-color 120ms ease;
+  }
+
+  :global(.kind-option:hover) {
+    color: var(--text);
+  }
+
+  :global(.kind-option[data-state='checked']) {
+    background: var(--bg);
+    color: var(--text);
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+  }
+
+  .code-field-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+  }
+
+  .code-tabs {
+    display: inline-flex;
+    gap: 0.2rem;
+    padding: 0.15rem;
+    border: 1px solid var(--border);
+    border-radius: 0.45rem;
+    background: var(--surface-subtle);
+  }
+
+  .code-tab {
+    padding: 0.2rem 0.6rem;
+    border: none;
+    border-radius: 0.32rem;
+    background: transparent;
+    color: var(--text-muted);
+    font: inherit;
+    font-size: 0.78rem;
+    font-weight: 500;
+    cursor: pointer;
+  }
+
+  .code-tab.active {
+    background: var(--bg);
+    color: var(--text);
+  }
+
+  .html-textarea {
+    width: 100%;
+    box-sizing: border-box;
+    padding: 0.75rem 0.85rem;
+    border: 1px solid var(--border);
+    border-radius: 0.5rem;
+    background: var(--surface-subtle);
+    color: var(--text);
+    font-family:
+      'JetBrains Mono Variable', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 0.85rem;
+    line-height: 1.55;
+    tab-size: 2;
+    resize: vertical;
+  }
+
+  .html-textarea:focus {
+    outline: none;
+    border-color: var(--border-quote);
+    background: var(--bg);
   }
 
   .optional {

@@ -1,3 +1,4 @@
+import { extractHtmlSearchText, parseArtifactKind, type ArtifactKind } from '#lib/artifact-kind.ts';
 import {
   SNIPPET_END,
   SNIPPET_START,
@@ -10,6 +11,7 @@ export interface ArtifactRow {
   id: string;
   title: string;
   content: string;
+  kind?: string;
   tags: string;
   pinned: number;
   created_at: string;
@@ -19,6 +21,7 @@ export interface ArtifactRow {
 export interface ArtifactSummary {
   id: string;
   title: string;
+  kind: ArtifactKind;
   tags: string[];
   pinned: boolean;
   created_at: string;
@@ -63,6 +66,7 @@ export interface ArtifactRevisionSummary {
   id: number;
   artifact_id: string;
   title: string;
+  kind: ArtifactKind;
   tags: string[];
   content_length: number;
   created_at: string;
@@ -74,11 +78,12 @@ export interface ArtifactRevision extends ArtifactRevisionSummary {
 
 function hasRevisionWorthyChange(
   existing: Artifact,
-  next: { title: string; content: string; tags: string[] }
+  next: { title: string; content: string; kind: ArtifactKind; tags: string[] }
 ): boolean {
   return (
     next.title !== existing.title ||
     next.content !== existing.content ||
+    next.kind !== existing.kind ||
     JSON.stringify(next.tags) !== JSON.stringify(existing.tags)
   );
 }
@@ -87,12 +92,13 @@ async function recordArtifactRevision(db: D1Database, existing: Artifact): Promi
   await db.batch([
     db
       .prepare(
-        'INSERT INTO artifact_revisions (artifact_id, title, content, tags, created_at) VALUES (?, ?, ?, ?, ?)'
+        'INSERT INTO artifact_revisions (artifact_id, title, content, kind, tags, created_at) VALUES (?, ?, ?, ?, ?, ?)'
       )
       .bind(
         existing.id,
         existing.title,
         existing.content,
+        existing.kind,
         JSON.stringify(existing.tags),
         existing.updated_at
       ),
@@ -119,7 +125,7 @@ export async function listArtifactRevisions(
   const safeLimit = Math.min(Math.max(limit, 1), MAX_ARTIFACT_REVISIONS);
   const { results } = await db
     .prepare(
-      `SELECT id, artifact_id, title, tags, length(content) AS content_length, created_at
+      `SELECT id, artifact_id, title, kind, tags, length(content) AS content_length, created_at
        FROM artifact_revisions
        WHERE artifact_id = ?
        ORDER BY id DESC
@@ -130,6 +136,7 @@ export async function listArtifactRevisions(
       id: number;
       artifact_id: string;
       title: string;
+      kind?: string;
       tags: string;
       content_length: number;
       created_at: string;
@@ -139,6 +146,7 @@ export async function listArtifactRevisions(
     id: Number(row.id),
     artifact_id: row.artifact_id,
     title: row.title,
+    kind: parseArtifactKind(row.kind),
     tags: parseJsonStringArray(row.tags),
     content_length: Number(row.content_length),
     created_at: row.created_at
@@ -152,7 +160,7 @@ export async function getArtifactRevision(
 ): Promise<ArtifactRevision | null> {
   const row = await db
     .prepare(
-      `SELECT id, artifact_id, title, content, tags, created_at
+      `SELECT id, artifact_id, title, content, kind, tags, created_at
        FROM artifact_revisions
        WHERE artifact_id = ? AND id = ?`
     )
@@ -162,6 +170,7 @@ export async function getArtifactRevision(
       artifact_id: string;
       title: string;
       content: string;
+      kind?: string;
       tags: string;
       created_at: string;
     }>();
@@ -172,6 +181,7 @@ export async function getArtifactRevision(
     id: Number(row.id),
     artifact_id: row.artifact_id,
     title: row.title,
+    kind: parseArtifactKind(row.kind),
     content: row.content,
     tags: parseJsonStringArray(row.tags),
     content_length: row.content.length,
@@ -191,6 +201,7 @@ export async function restoreArtifactRevision(
 
   return updateArtifact(db, artifactId, {
     title: revision.title,
+    kind: revision.kind,
     content: revision.content,
     tags: revision.tags
   });
@@ -216,6 +227,7 @@ function toArtifactSummary(row: Omit<ArtifactRow, 'content'>): ArtifactSummary {
   return {
     id: row.id,
     title: row.title,
+    kind: parseArtifactKind(row.kind),
     tags: parseJsonStringArray(row.tags),
     pinned: Boolean(row.pinned),
     created_at: row.created_at,
@@ -329,7 +341,7 @@ export async function listArtifacts(
   const filter = buildArtifactFilter(options);
 
   if (filter.isFts) {
-    const sql = `SELECT a.id, a.title, a.tags, a.pinned, a.created_at, a.updated_at,
+    const sql = `SELECT a.id, a.title, a.kind, a.tags, a.pinned, a.created_at, a.updated_at,
         snippet(artifacts_fts, 2, ?, ?, '…', 20) AS snippet
       FROM ${filter.fromClause}
       ${filter.whereClause}
@@ -347,7 +359,7 @@ export async function listArtifacts(
     }));
   }
 
-  const sql = `SELECT a.id, a.title, a.tags, a.pinned, a.created_at, a.updated_at
+  const sql = `SELECT a.id, a.title, a.kind, a.tags, a.pinned, a.created_at, a.updated_at
     FROM ${filter.fromClause}
     ${filter.whereClause}
     ORDER BY a.pinned DESC, a.updated_at DESC
@@ -377,7 +389,7 @@ export async function countArtifacts(
 export async function getArtifact(db: D1Database, id: string): Promise<Artifact | null> {
   const row = await db
     .prepare(
-      'SELECT id, title, content, tags, pinned, created_at, updated_at FROM artifacts WHERE id = ?'
+      'SELECT id, title, content, kind, tags, pinned, created_at, updated_at FROM artifacts WHERE id = ?'
     )
     .bind(id)
     .first<ArtifactRow>();
@@ -387,23 +399,32 @@ export async function getArtifact(db: D1Database, id: string): Promise<Artifact 
 
 export async function createArtifact(
   db: D1Database,
-  input: { id?: string; title: string; content: string; tags?: string[]; pinned?: boolean }
+  input: {
+    id?: string;
+    title: string;
+    content: string;
+    kind?: ArtifactKind;
+    tags?: string[];
+    pinned?: boolean;
+  }
 ): Promise<Artifact> {
   const id = input.id ? sanitizeId(input.id) : crypto.randomUUID();
   const now = new Date().toISOString();
+  const kind = parseArtifactKind(input.kind);
   const tags = [...new Set((input.tags ?? []).map((t) => t.trim()).filter(Boolean))];
   const pinned = Boolean(input.pinned);
+  const ftsContent = kind === 'html' ? extractHtmlSearchText(input.content) : input.content;
 
   await db.batch([
     db
       .prepare(
-        'INSERT INTO artifacts (id, title, content, tags, pinned, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)'
+        'INSERT INTO artifacts (id, title, content, kind, tags, pinned, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)'
       )
-      .bind(id, input.title, input.content, JSON.stringify(tags), pinned ? 1 : 0, now, now),
+      .bind(id, input.title, input.content, kind, JSON.stringify(tags), pinned ? 1 : 0, now, now),
     ...artifactFtsStatements(db, {
       id,
       title: input.title,
-      content: input.content,
+      content: ftsContent,
       tags,
       updated_at: now
     })
@@ -413,6 +434,7 @@ export async function createArtifact(
     id,
     title: input.title,
     content: input.content,
+    kind,
     tags,
     pinned,
     created_at: now,
@@ -422,13 +444,21 @@ export async function createArtifact(
 
 export async function upsertArtifact(
   db: D1Database,
-  input: { id?: string; title: string; content: string; tags?: string[]; pinned?: boolean }
+  input: {
+    id?: string;
+    title: string;
+    content: string;
+    kind?: ArtifactKind;
+    tags?: string[];
+    pinned?: boolean;
+  }
 ): Promise<{ artifact: Artifact; created: boolean }> {
   if (input.id) {
     const id = sanitizeId(input.id);
     const updated = await updateArtifact(db, id, {
       title: input.title,
       content: input.content,
+      kind: input.kind,
       tags: input.tags,
       pinned: input.pinned
     });
@@ -444,7 +474,13 @@ export async function upsertArtifact(
 export async function updateArtifact(
   db: D1Database,
   id: string,
-  patch: { title?: string; content?: string; tags?: string[]; pinned?: boolean }
+  patch: {
+    title?: string;
+    content?: string;
+    kind?: ArtifactKind;
+    tags?: string[];
+    pinned?: boolean;
+  }
 ): Promise<Artifact | null> {
   const existing = await getArtifact(db, id);
   if (!existing) {
@@ -453,6 +489,7 @@ export async function updateArtifact(
 
   const title = patch.title ?? existing.title;
   const content = patch.content ?? existing.content;
+  const kind = patch.kind !== undefined ? parseArtifactKind(patch.kind) : existing.kind;
   const tags =
     patch.tags !== undefined
       ? [...new Set(patch.tags.map((t) => t.trim()).filter(Boolean))]
@@ -460,25 +497,28 @@ export async function updateArtifact(
   const pinned = patch.pinned ?? existing.pinned;
   const updated_at = new Date().toISOString();
 
-  if (hasRevisionWorthyChange(existing, { title, content, tags })) {
+  if (hasRevisionWorthyChange(existing, { title, content, kind, tags })) {
     await recordArtifactRevision(db, existing);
   }
+
+  const ftsContent = kind === 'html' ? extractHtmlSearchText(content) : content;
 
   // The artifact write and its FTS row are one transaction, so a concurrent update can never
   // leave the search index describing a different version than the row.
   await db.batch([
     db
       .prepare(
-        'UPDATE artifacts SET title = ?, content = ?, tags = ?, pinned = ?, updated_at = ? WHERE id = ?'
+        'UPDATE artifacts SET title = ?, content = ?, kind = ?, tags = ?, pinned = ?, updated_at = ? WHERE id = ?'
       )
-      .bind(title, content, JSON.stringify(tags), pinned ? 1 : 0, updated_at, id),
-    ...artifactFtsStatements(db, { id, title, content, tags, updated_at })
+      .bind(title, content, kind, JSON.stringify(tags), pinned ? 1 : 0, updated_at, id),
+    ...artifactFtsStatements(db, { id, title, content: ftsContent, tags, updated_at })
   ]);
 
   return {
     ...existing,
     title,
     content,
+    kind,
     tags,
     pinned,
     updated_at
@@ -591,14 +631,20 @@ export async function patchArtifact(
         id,
         existing.updated_at
       ),
-    ...artifactFtsStatements(db, { id: existing.id, title, content, tags, updated_at })
+    ...artifactFtsStatements(db, {
+      id: existing.id,
+      title,
+      content: existing.kind === 'html' ? extractHtmlSearchText(content) : content,
+      tags,
+      updated_at
+    })
   ]);
 
   if ((results[0]?.meta?.changes ?? 0) === 0) {
     throw new Error(`Conflict: artifact "${id}" was modified concurrently. Please retry.`);
   }
 
-  if (hasRevisionWorthyChange(existing, { title, content, tags })) {
+  if (hasRevisionWorthyChange(existing, { title, content, kind: existing.kind, tags })) {
     await recordArtifactRevision(db, existing);
   }
 

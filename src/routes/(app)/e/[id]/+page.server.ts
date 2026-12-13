@@ -19,8 +19,18 @@ export const load: PageServerLoad = async ({ params, url }) => {
     error(404, `Artifact "${params.id}" not found.`);
   }
 
-  const [{ html, toc }, shares] = await Promise.all([
-    renderMarkdown(artifact.content),
+  const [rendered, shares] = await Promise.all([
+    artifact.kind === 'html'
+      ? Promise.resolve({
+          html: undefined,
+          htmlArtifact: { source: artifact.content, title: artifact.title },
+          toc: []
+        })
+      : renderMarkdown(artifact.content).then((r) => ({
+          html: r.html,
+          htmlArtifact: undefined,
+          toc: r.toc
+        })),
     sharesPromise
   ]);
 
@@ -28,13 +38,15 @@ export const load: PageServerLoad = async ({ params, url }) => {
     artifact: {
       id: artifact.id,
       title: artifact.title,
+      kind: artifact.kind,
       tags: artifact.tags,
       pinned: artifact.pinned,
       created_at: artifact.created_at,
       updated_at: artifact.updated_at
     },
-    html,
-    toc,
+    html: rendered.html,
+    htmlArtifact: rendered.htmlArtifact,
+    toc: rendered.toc,
     shares
   };
 };

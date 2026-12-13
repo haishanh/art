@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { BookOpen, Check, ChevronsUpDown, Palette, Settings, X } from '@lucide/svelte';
+  import { BookOpen, Check, ChevronsUpDown, Palette, SlidersHorizontal, X } from '@lucide/svelte';
   import { Dialog, RadioGroup, Select, Tabs, mergeProps } from 'bits-ui';
   import type { ThemePreferences } from '#lib/theme.svelte.ts';
   import {
@@ -101,13 +101,13 @@
 {/snippet}
 
 <Dialog.Root {open} onOpenChange={handleOpenChange}>
-  <Tooltip label="Settings" side="right">
+  <Tooltip label="Preferences" side="right">
     {#snippet trigger({ props: tooltipProps })}
       <Dialog.Trigger>
         {#snippet child({ props: dialogProps })}
           {@const mergedProps = mergeProps(tooltipProps, dialogProps)}
-          <button {...mergedProps} type="button" class="floating-btn" aria-label="Open settings">
-            <Settings size={14} strokeWidth={2} aria-hidden="true" />
+          <button {...mergedProps} type="button" class="floating-btn" aria-label="Open preferences">
+            <SlidersHorizontal size={14} strokeWidth={2} aria-hidden="true" />
           </button>
         {/snippet}
       </Dialog.Trigger>
@@ -126,8 +126,8 @@
         class="art-settings-layout"
       >
         <aside class="art-settings-sidebar">
-          <Dialog.Title class="art-settings-title">Settings</Dialog.Title>
-          <Tabs.List class="art-settings-nav" aria-label="Settings sections">
+          <Dialog.Title class="art-settings-title">Preferences</Dialog.Title>
+          <Tabs.List class="art-settings-nav" aria-label="Preference sections">
             <Tabs.Trigger value="themes" class="art-settings-nav-item">
               <Palette size={16} strokeWidth={1.9} aria-hidden="true" />
               <span>Themes</span>
@@ -144,7 +144,7 @@
             <h3 class="art-settings-section-title">
               {activeSection === 'themes' ? 'Themes' : 'Reading'}
             </h3>
-            <Dialog.Close class="art-settings-close" aria-label="Close settings">
+            <Dialog.Close class="art-settings-close" aria-label="Close preferences">
               <X size={16} strokeWidth={2} aria-hidden="true" />
             </Dialog.Close>
           </div>

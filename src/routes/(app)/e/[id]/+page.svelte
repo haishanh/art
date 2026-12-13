@@ -37,6 +37,7 @@
   let copyingRaw = $state(false);
 
   let rawMdPath = $derived(`/e/${encodeURIComponent(data.artifact.id)}.md`);
+  let rawHtmlPath = $derived(`/e/${encodeURIComponent(data.artifact.id)}.html`);
 
   async function copyRawMarkdown() {
     if (copyingRaw) return;
@@ -74,7 +75,7 @@
   <title>{data.artifact.title}</title>
 </svelte:head>
 
-<ArticleLayout toc={data.toc} html={data.html}>
+<ArticleLayout toc={data.toc} html={data.html} htmlArtifact={data.htmlArtifact}>
   {#snippet header()}
     <div class="header-nav">
       <a href="/" class="back-link">
@@ -98,40 +99,58 @@
           </Tooltip>
         </form>
 
-        <Tooltip label={copiedRaw ? 'Copied!' : 'Copy .md'}>
-          {#snippet trigger({ props })}
-            <button
-              {...props}
-              type="button"
-              class={['icon-action', copiedRaw && 'copied']}
-              onclick={copyRawMarkdown}
-              disabled={copyingRaw}
-              aria-label={copiedRaw ? 'Copied markdown' : 'Copy markdown'}
-            >
-              {#if copiedRaw}
-                <Check size={16} strokeWidth={2.1} aria-hidden="true" />
-              {:else}
-                <Copy size={16} strokeWidth={1.85} aria-hidden="true" />
-              {/if}
-            </button>
-          {/snippet}
-        </Tooltip>
+        {#if data.artifact.kind === 'markdown'}
+          <Tooltip label={copiedRaw ? 'Copied!' : 'Copy .md'}>
+            {#snippet trigger({ props })}
+              <button
+                {...props}
+                type="button"
+                class={['icon-action', copiedRaw && 'copied']}
+                onclick={copyRawMarkdown}
+                disabled={copyingRaw}
+                aria-label={copiedRaw ? 'Copied markdown' : 'Copy markdown'}
+              >
+                {#if copiedRaw}
+                  <Check size={16} strokeWidth={2.1} aria-hidden="true" />
+                {:else}
+                  <Copy size={16} strokeWidth={1.85} aria-hidden="true" />
+                {/if}
+              </button>
+            {/snippet}
+          </Tooltip>
 
-        <Tooltip label="Download .md">
-          {#snippet trigger({ props })}
-            <a
-              {...props}
-              href="{rawMdPath}?download=1"
-              download="{data.artifact.id}.md"
-              data-sveltekit-reload
-              data-sveltekit-preload-data="off"
-              class="icon-action"
-              aria-label="Download markdown"
-            >
-              <Download size={16} strokeWidth={1.85} aria-hidden="true" />
-            </a>
-          {/snippet}
-        </Tooltip>
+          <Tooltip label="Download .md">
+            {#snippet trigger({ props })}
+              <a
+                {...props}
+                href="{rawMdPath}?download=1"
+                download="{data.artifact.id}.md"
+                data-sveltekit-reload
+                data-sveltekit-preload-data="off"
+                class="icon-action"
+                aria-label="Download markdown"
+              >
+                <Download size={16} strokeWidth={1.85} aria-hidden="true" />
+              </a>
+            {/snippet}
+          </Tooltip>
+        {:else}
+          <Tooltip label="Download .html">
+            {#snippet trigger({ props })}
+              <a
+                {...props}
+                href="{rawHtmlPath}?download=1"
+                download="{data.artifact.id}.html"
+                data-sveltekit-reload
+                data-sveltekit-preload-data="off"
+                class="icon-action"
+                aria-label="Download HTML"
+              >
+                <Download size={16} strokeWidth={1.85} aria-hidden="true" />
+              </a>
+            {/snippet}
+          </Tooltip>
+        {/if}
 
         <Popover.Root bind:open={shareOpen}>
           <Tooltip

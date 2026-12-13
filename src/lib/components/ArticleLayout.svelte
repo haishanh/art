@@ -1,16 +1,18 @@
 <script lang="ts">
   import type { Snippet } from 'svelte';
   import type { TocItem } from '#lib/server/markdown.ts';
+  import HtmlArtifactFrame from './HtmlArtifactFrame.svelte';
   import MarkdownBody from './MarkdownBody.svelte';
   import TableOfContents from './TableOfContents.svelte';
 
   interface Props {
     toc: TocItem[];
-    html: string;
+    html?: string;
+    htmlArtifact?: { source: string; title: string };
     header: Snippet;
   }
 
-  let { toc, html, header }: Props = $props();
+  let { toc, html = '', htmlArtifact, header }: Props = $props();
 </script>
 
 <article class={['artifact-layout', toc.length > 0 && 'has-toc']}>
@@ -32,7 +34,11 @@
   {/if}
 
   <div class="artifact-body">
-    <MarkdownBody {html} />
+    {#if htmlArtifact}
+      <HtmlArtifactFrame source={htmlArtifact.source} title={htmlArtifact.title} />
+    {:else}
+      <MarkdownBody {html} />
+    {/if}
   </div>
 </article>
 

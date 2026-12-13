@@ -1,3 +1,4 @@
+import { parseArtifactKind, type ArtifactKind } from '#lib/artifact-kind.ts';
 import { getArtifact, parseJsonStringArray } from './artifacts.ts';
 import { randomToken } from './auth.ts';
 
@@ -6,6 +7,7 @@ interface ShareRow {
   artifact_id: string | null;
   title: string;
   content: string;
+  kind?: string;
   tags: string;
   image_keys: string;
   created_at: string;
@@ -81,6 +83,7 @@ export async function recordShareView(
 
 export interface ArtifactShare extends ShareSummary {
   content: string;
+  kind: ArtifactKind;
 }
 
 export function extractImageKeys(content: string): string[] {
@@ -172,14 +175,15 @@ export async function createArtifactShare(
   await db
     .prepare(
       `INSERT INTO artifact_shares
-        (token, artifact_id, title, content, tags, image_keys, created_at, expires_at, revoked_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULL)`
+        (token, artifact_id, title, content, kind, tags, image_keys, created_at, expires_at, revoked_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, NULL)`
     )
     .bind(
       token,
       artifact.id,
       artifact.title,
       artifact.content,
+      artifact.kind,
       JSON.stringify(artifact.tags),
       JSON.stringify(imageKeys),
       created_at,
@@ -210,7 +214,7 @@ export async function getActiveShare(
   const now = new Date().toISOString();
   const row = await db
     .prepare(
-      `SELECT token, artifact_id, title, content, tags, image_keys, created_at, expires_at, revoked_at
+      `SELECT token, artifact_id, title, content, kind, tags, image_keys, created_at, expires_at, revoked_at
        FROM artifact_shares
        WHERE token = ? AND revoked_at IS NULL AND (expires_at IS NULL OR expires_at > ?)`
     )
@@ -221,7 +225,8 @@ export async function getActiveShare(
 
   return {
     ...toShareSummary(row, origin),
-    content: row.content
+    content: row.content,
+    kind: parseArtifactKind(row.kind)
   };
 }
 

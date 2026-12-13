@@ -1,6 +1,7 @@
 <script lang="ts">
   import { ArrowLeft } from '@lucide/svelte';
   import ConfirmDialog from '#lib/components/ConfirmDialog.svelte';
+  import HtmlArtifactFrame from '#lib/components/HtmlArtifactFrame.svelte';
   import MarkdownEditor from '#lib/components/MarkdownEditor.svelte';
   import type { PageProps } from './$types';
 
@@ -8,6 +9,8 @@
 
   let viewHref = $derived(`/e/${encodeURIComponent(data.artifact.id)}`);
   let initialTags = $derived(data.artifact.tags.join(', '));
+  let isHtml = $derived(data.artifact.kind === 'html');
+  let htmlTab = $state<'write' | 'preview'>('write');
   let content = $derived(
     form && 'content' in form && typeof form.content === 'string'
       ? form.content
@@ -26,7 +29,12 @@
       <span>Back to artifact</span>
     </a>
     <h1>Edit Artifact</h1>
-    <p class="slug-meta">ID: <code>{data.artifact.id}</code></p>
+    <p class="slug-meta">
+      ID: <code>{data.artifact.id}</code>
+      {#if isHtml}
+        <span class="kind-badge">HTML</span>
+      {/if}
+    </p>
   </header>
 
   <form method="POST" action="?/save" class="editor-form">
@@ -57,14 +65,56 @@
     </div>
 
     <div class="field">
-      <label for="content">Markdown</label>
-      <MarkdownEditor
-        id="content"
-        name="content"
-        rows={20}
-        artifactId={data.artifact.id}
-        bind:value={content}
-      />
+      {#if isHtml}
+        <div class="code-field-head">
+          <label for="content">HTML</label>
+          <div class="code-tabs" role="tablist" aria-label="HTML editor mode">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={htmlTab === 'write'}
+              class={['code-tab', htmlTab === 'write' && 'active']}
+              onclick={() => (htmlTab = 'write')}
+            >
+              Write
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={htmlTab === 'preview'}
+              class={['code-tab', htmlTab === 'preview' && 'active']}
+              onclick={() => (htmlTab = 'preview')}
+            >
+              Preview
+            </button>
+          </div>
+        </div>
+        {#if htmlTab === 'preview'}
+          <input type="hidden" name="content" value={content} />
+          <HtmlArtifactFrame
+            source={content}
+            title={data.artifact.title}
+            showSourceToggle={false}
+          />
+        {:else}
+          <textarea
+            id="content"
+            name="content"
+            rows={20}
+            class="html-textarea"
+            spellcheck="false"
+            bind:value={content}></textarea>
+        {/if}
+      {:else}
+        <label for="content">Markdown</label>
+        <MarkdownEditor
+          id="content"
+          name="content"
+          rows={20}
+          artifactId={data.artifact.id}
+          bind:value={content}
+        />
+      {/if}
     </div>
 
     <div class="actions">
@@ -75,11 +125,11 @@
 
   <section class="danger-zone">
     <h2>Delete artifact</h2>
-    <p class="danger-desc">This permanently removes the markdown document from D1.</p>
+    <p class="danger-desc">This permanently removes the artifact from D1.</p>
 
     <ConfirmDialog
       title="Delete “{data.artifact.title}”?"
-      description="This permanently removes the markdown document from D1 and cannot be undone."
+      description="This permanently removes the artifact from D1 and cannot be undone."
       confirmLabel="Delete artifact"
       formAction="?/delete"
     >
@@ -142,6 +192,78 @@
     border-radius: 0.25rem;
     background: var(--code-bg);
     font-size: 0.85em;
+  }
+
+  .kind-badge {
+    display: inline-flex;
+    align-items: center;
+    margin-left: 0.45rem;
+    padding: 0.1rem 0.42rem;
+    border: 1px solid var(--border);
+    border-radius: 0.35rem;
+    background: var(--surface-subtle);
+    color: var(--text-muted);
+    font-family:
+      'JetBrains Mono Variable', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 0.72rem;
+    font-weight: 600;
+    letter-spacing: 0.03em;
+    vertical-align: middle;
+  }
+
+  .code-field-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+  }
+
+  .code-tabs {
+    display: inline-flex;
+    gap: 0.2rem;
+    padding: 0.15rem;
+    border: 1px solid var(--border);
+    border-radius: 0.45rem;
+    background: var(--surface-subtle);
+  }
+
+  .code-tab {
+    padding: 0.2rem 0.6rem;
+    border: none;
+    border-radius: 0.32rem;
+    background: transparent;
+    color: var(--text-muted);
+    font: inherit;
+    font-size: 0.78rem;
+    font-weight: 500;
+    cursor: pointer;
+  }
+
+  .code-tab.active {
+    background: var(--bg);
+    color: var(--text);
+  }
+
+  .html-textarea {
+    width: 100%;
+    box-sizing: border-box;
+    padding: 0.75rem 0.85rem;
+    border: 1px solid var(--border);
+    border-radius: 0.5rem;
+    background: var(--surface-subtle);
+    color: var(--text);
+    font-family:
+      'JetBrains Mono Variable', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 0.85rem;
+    line-height: 1.55;
+    tab-size: 2;
+    resize: vertical;
+  }
+
+  .html-textarea:focus {
+    outline: none;
+    border-color: var(--border-quote);
+    background: var(--bg);
   }
 
   .editor-form {

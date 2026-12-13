@@ -54,4 +54,12 @@
     flex-direction: column;
     gap: 0.4rem;
   }
+
+  @media (max-width: 980px) {
+    .floating-controls {
+      left: auto;
+      right: 0.85rem;
+      bottom: 0.85rem;
+    }
+  }
 </style>

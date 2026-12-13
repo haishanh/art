@@ -1,4 +1,5 @@
 import { fail, redirect } from '@sveltejs/kit';
+import { parseArtifactKind } from '#lib/artifact-kind.ts';
 import { createArtifact, parseTagInput } from '#lib/server/artifacts.ts';
 import { getEnv } from '#lib/server/cf-env.ts';
 import type { Actions } from './$types';
@@ -19,6 +20,7 @@ export const actions: Actions = {
     const formData = await request.formData();
     const title = String(formData.get('title') ?? '').trim();
     const id = String(formData.get('id') ?? '').trim();
+    const kind = parseArtifactKind(String(formData.get('kind') ?? ''));
     const tagsRaw = String(formData.get('tags') ?? '');
     const content = String(formData.get('content') ?? '');
 
@@ -27,6 +29,7 @@ export const actions: Actions = {
         error: 'Title is required.',
         title,
         id,
+        kind,
         tags: tagsRaw,
         content
       });
@@ -37,6 +40,7 @@ export const actions: Actions = {
       const artifact = await createArtifact(db, {
         id: id || undefined,
         title,
+        kind,
         content,
         tags: parseTagInput(tagsRaw)
       });
@@ -46,6 +50,7 @@ export const actions: Actions = {
         error: err instanceof Error ? err.message : 'Failed to create artifact.',
         title,
         id,
+        kind,
         tags: tagsRaw,
         content
       });

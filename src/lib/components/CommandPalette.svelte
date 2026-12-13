@@ -6,6 +6,7 @@
   interface SearchArtifact {
     id: string;
     title: string;
+    kind?: 'markdown' | 'html';
     tags: string[];
     pinned?: boolean;
   }
@@ -16,6 +17,7 @@
     meta?: string;
     href: string;
     pinned?: boolean;
+    artifactKind?: 'markdown' | 'html';
     kind: 'artifact' | 'new' | 'images' | 'settings';
   }
 
@@ -52,6 +54,7 @@
       meta: a.tags.length > 0 ? a.tags.map((t) => `#${t}`).join(' ') : a.id,
       href: `/e/${encodeURIComponent(a.id)}`,
       pinned: Boolean(a.pinned),
+      artifactKind: a.kind,
       kind: 'artifact' as const
     }))
   );
@@ -174,11 +177,19 @@
                     >
                       <span class="art-palette-item-left">
                         {#if item.pinned}
-                          <Pin size={14} strokeWidth={2} class="art-palette-pin" aria-hidden="true" />
+                          <Pin
+                            size={14}
+                            strokeWidth={2}
+                            class="art-palette-pin"
+                            aria-hidden="true"
+                          />
                         {:else}
                           <FileText size={15} strokeWidth={1.85} aria-hidden="true" />
                         {/if}
                         <span class="art-palette-item-label">{item.label}</span>
+                        {#if item.artifactKind === 'html'}
+                          <span class="art-palette-kind-badge">HTML</span>
+                        {/if}
                       </span>
                       {#if item.meta}
                         <span class="art-palette-item-meta">{item.meta}</span>
@@ -351,6 +362,22 @@
   .art-palette-item-left :global(.art-palette-pin) {
     color: var(--link);
     fill: currentColor;
+  }
+
+  .art-palette-kind-badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.08rem 0.36rem;
+    border: 1px solid var(--border);
+    border-radius: 0.3rem;
+    background: var(--surface-subtle);
+    color: var(--text-muted);
+    font-family:
+      'JetBrains Mono Variable', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 0.65rem;
+    font-weight: 600;
+    letter-spacing: 0.03em;
+    flex-shrink: 0;
   }
 
   :global(.art-palette-item[data-selected]) .art-palette-item-left {
