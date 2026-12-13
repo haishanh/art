@@ -1,52 +1,37 @@
 <script lang="ts">
   import { Monitor, Moon, Sun } from '@lucide/svelte';
+  import type { ThemePreferences } from '#lib/theme.svelte.ts';
+  import type { AppearanceMode } from '#lib/themes.ts';
   import Tooltip from './Tooltip.svelte';
 
-  type ThemePreference = 'system' | 'light' | 'dark';
-
   interface Props {
-    initialTheme?: ThemePreference;
+    prefs: ThemePreferences;
   }
 
-  let { initialTheme = 'system' }: Props = $props();
-  let theme = $derived<ThemePreference>(initialTheme);
+  let { prefs }: Props = $props();
 
-  const labels: Record<ThemePreference, string> = {
+  const labels: Record<AppearanceMode, string> = {
     system: 'Theme: System (click to switch to Light)',
     light: 'Theme: Light (click to switch to Dark)',
     dark: 'Theme: Dark (click to switch to System)'
   };
-
-  function cycleTheme() {
-    const next: ThemePreference =
-      theme === 'system' ? 'light' : theme === 'light' ? 'dark' : 'system';
-    theme = next;
-
-    if (next === 'system') {
-      delete document.documentElement.dataset.theme;
-      document.cookie = 'theme=; path=/; max-age=0; samesite=lax';
-    } else {
-      document.documentElement.dataset.theme = next;
-      document.cookie = `theme=${next}; path=/; max-age=31536000; samesite=lax`;
-    }
-  }
 </script>
 
-<Tooltip label={labels[theme]} side="right">
+<Tooltip label={labels[prefs.appearance]} side="right">
   {#snippet trigger({ props })}
     <button
       {...props}
       type="button"
       class="theme-toggle"
-      aria-label={labels[theme]}
-      onclick={cycleTheme}
+      aria-label={labels[prefs.appearance]}
+      onclick={() => prefs.cycleAppearance()}
     >
-      {#if theme === 'light'}
-        <Sun size={16} strokeWidth={2} aria-hidden="true" />
-      {:else if theme === 'dark'}
-        <Moon size={16} strokeWidth={2} aria-hidden="true" />
+      {#if prefs.appearance === 'light'}
+        <Sun size={14} strokeWidth={2} aria-hidden="true" />
+      {:else if prefs.appearance === 'dark'}
+        <Moon size={14} strokeWidth={2} aria-hidden="true" />
       {:else}
-        <Monitor size={16} strokeWidth={2} aria-hidden="true" />
+        <Monitor size={14} strokeWidth={2} aria-hidden="true" />
       {/if}
     </button>
   {/snippet}
@@ -54,15 +39,11 @@
 
 <style>
   .theme-toggle {
-    position: fixed;
-    bottom: 1rem;
-    left: 1rem;
-    z-index: 50;
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: 2.25rem;
-    height: 2.25rem;
+    width: 1.9rem;
+    height: 1.9rem;
     padding: 0;
     border: 1px solid var(--border);
     border-radius: 9999px;
@@ -80,5 +61,6 @@
     color: var(--text);
     border-color: var(--border-quote);
     background: var(--surface);
+    outline: none;
   }
 </style>

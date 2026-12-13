@@ -5,10 +5,18 @@
   import '#lib/styles/theme.css';
   import { Tooltip } from 'bits-ui';
   import CommandPalette from '#lib/components/CommandPalette.svelte';
+  import SettingsDialog from '#lib/components/SettingsDialog.svelte';
   import ThemeToggle from '#lib/components/ThemeToggle.svelte';
+  import { ThemePreferences } from '#lib/theme.svelte.ts';
   import type { LayoutProps } from './$types';
 
   let { data, children }: LayoutProps = $props();
+
+  const prefs = new ThemePreferences(() => ({
+    appearance: data.theme,
+    lightTheme: data.lightTheme,
+    darkTheme: data.darkTheme
+  }));
 </script>
 
 <svelte:head>
@@ -18,9 +26,24 @@
 </svelte:head>
 
 <Tooltip.Provider delayDuration={200}>
-  <ThemeToggle initialTheme={data.theme} />
+  <div class="floating-controls">
+    <SettingsDialog {prefs} />
+    <ThemeToggle {prefs} />
+  </div>
   {#if data.authenticated}
     <CommandPalette />
   {/if}
   {@render children()}
 </Tooltip.Provider>
+
+<style>
+  .floating-controls {
+    position: fixed;
+    bottom: 1rem;
+    left: 1rem;
+    z-index: 50;
+    display: flex;
+    flex-direction: column;
+    gap: 0.4rem;
+  }
+</style>

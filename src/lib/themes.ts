@@ -1,0 +1,129 @@
+export type AppearanceMode = 'system' | 'light' | 'dark';
+export type LightThemeId = 'paper' | 'warm' | 'alabaster' | 'sage';
+export type DarkThemeId = 'slate' | 'obsidian' | 'dusk' | 'espresso';
+
+export interface ThemeOption<T extends string = string> {
+  id: T;
+  name: string;
+  preview: {
+    bg: string;
+    border: string;
+    accent: string;
+    text: string;
+  };
+}
+
+export const APPEARANCE_COOKIE = 'theme';
+export const LIGHT_THEME_COOKIE = 'theme_light';
+export const DARK_THEME_COOKIE = 'theme_dark';
+
+export const DEFAULT_APPEARANCE: AppearanceMode = 'system';
+export const DEFAULT_LIGHT_THEME: LightThemeId = 'paper';
+export const DEFAULT_DARK_THEME: DarkThemeId = 'obsidian';
+
+export const APPEARANCE_OPTIONS: readonly { value: AppearanceMode; label: string }[] = [
+  { value: 'system', label: 'System' },
+  { value: 'light', label: 'Light' },
+  { value: 'dark', label: 'Dark' }
+];
+
+export const LIGHT_THEMES: readonly ThemeOption<LightThemeId>[] = [
+  {
+    id: 'paper',
+    name: 'Paper',
+    preview: {
+      bg: '#ffffff',
+      border: '#e4e4e7',
+      accent: '#2563eb',
+      text: '#18181b'
+    }
+  },
+  {
+    id: 'warm',
+    name: 'Warm',
+    preview: {
+      bg: '#f8f4ec',
+      border: '#e2d8c5',
+      accent: '#b45309',
+      text: '#2c241b'
+    }
+  },
+  {
+    id: 'alabaster',
+    name: 'Alabaster',
+    preview: {
+      bg: '#f4f6f8',
+      border: '#d6dee6',
+      accent: '#0284c7',
+      text: '#1e242b'
+    }
+  },
+  {
+    id: 'sage',
+    name: 'Sage',
+    preview: {
+      bg: '#f4f7f4',
+      border: '#d2dfd4',
+      accent: '#15803d',
+      text: '#1c261f'
+    }
+  }
+];
+
+export const DARK_THEMES: readonly ThemeOption<DarkThemeId>[] = [
+  {
+    id: 'obsidian',
+    name: 'Obsidian',
+    preview: {
+      bg: '#0c0c0f',
+      border: '#27272a',
+      accent: '#60a5fa',
+      text: '#f4f4f5'
+    }
+  },
+  {
+    id: 'slate',
+    name: 'Slate',
+    preview: {
+      bg: '#191c1e',
+      border: '#2f353a',
+      accent: '#60a5fa',
+      text: '#f4f4f5'
+    }
+  },
+  {
+    id: 'dusk',
+    name: 'Dusk',
+    preview: {
+      bg: '#151926',
+      border: '#2d354f',
+      accent: '#818cf8',
+      text: '#e6ebf5'
+    }
+  },
+  {
+    id: 'espresso',
+    name: 'Espresso',
+    preview: {
+      bg: '#1c1917',
+      border: '#3b3532',
+      accent: '#f59e0b',
+      text: '#f5f0eb'
+    }
+  }
+];
+
+const LIGHT_THEME_IDS = new Set<string>(LIGHT_THEMES.map((t) => t.id));
+const DARK_THEME_IDS = new Set<string>(DARK_THEMES.map((t) => t.id));
+
+export function parseAppearance(raw: string | undefined): AppearanceMode {
+  return raw === 'light' || raw === 'dark' ? raw : DEFAULT_APPEARANCE;
+}
+
+export function parseLightTheme(raw: string | undefined): LightThemeId {
+  return raw && LIGHT_THEME_IDS.has(raw) ? (raw as LightThemeId) : DEFAULT_LIGHT_THEME;
+}
+
+export function parseDarkTheme(raw: string | undefined): DarkThemeId {
+  return raw && DARK_THEME_IDS.has(raw) ? (raw as DarkThemeId) : DEFAULT_DARK_THEME;
+}

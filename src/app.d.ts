@@ -1,10 +1,14 @@
 // See https://svelte.dev/docs/kit/types#app.d.ts
 // for information about these interfaces
+import type { AppearanceMode, DarkThemeId, LightThemeId } from '#lib/themes.ts';
+
 declare global {
   namespace App {
     // interface Error {}
     interface Locals {
-      theme: 'system' | 'light' | 'dark';
+      theme: AppearanceMode;
+      lightTheme: LightThemeId;
+      darkTheme: DarkThemeId;
       authenticated: boolean;
     }
     // interface PageData {}

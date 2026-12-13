@@ -8,6 +8,17 @@ import {
   validateSession
 } from '#lib/server/auth.ts';
 import { getEnv } from '#lib/server/cf-env.ts';
+import {
+  APPEARANCE_COOKIE,
+  DARK_THEME_COOKIE,
+  DEFAULT_APPEARANCE,
+  DEFAULT_DARK_THEME,
+  DEFAULT_LIGHT_THEME,
+  LIGHT_THEME_COOKIE,
+  parseAppearance,
+  parseDarkTheme,
+  parseLightTheme
+} from '#lib/themes.ts';
 
 function isPublicPath(pathname: string): boolean {
   return (
@@ -69,9 +80,12 @@ export const handle: Handle = async ({ event, resolve }) => {
     }
   }
 
-  const rawTheme = cookies.get('theme');
-  const theme = rawTheme === 'light' || rawTheme === 'dark' ? rawTheme : 'system';
+  const theme = parseAppearance(cookies.get(APPEARANCE_COOKIE));
+  const lightTheme = parseLightTheme(cookies.get(LIGHT_THEME_COOKIE));
+  const darkTheme = parseDarkTheme(cookies.get(DARK_THEME_COOKIE));
   event.locals.theme = theme;
+  event.locals.lightTheme = lightTheme;
+  event.locals.darkTheme = darkTheme;
   event.locals.authenticated = false;
 
   const db = getEnv().DB;
@@ -145,11 +159,16 @@ export const handle: Handle = async ({ event, resolve }) => {
     }
   }
 
+  const htmlAttrs = [
+    'lang="en"',
+    ...(theme !== DEFAULT_APPEARANCE ? [`data-theme="${theme}"`] : []),
+    ...(lightTheme !== DEFAULT_LIGHT_THEME ? [`data-light-theme="${lightTheme}"`] : []),
+    ...(darkTheme !== DEFAULT_DARK_THEME ? [`data-dark-theme="${darkTheme}"`] : [])
+  ].join(' ');
+
   const response = await resolve(event, {
     transformPageChunk: ({ html }) =>
-      theme === 'system'
-        ? html
-        : html.replace('<html lang="en">', `<html lang="en" data-theme="${theme}">`)
+      htmlAttrs === 'lang="en"' ? html : html.replace('<html lang="en">', `<html ${htmlAttrs}>`)
   });
 
   const headers = new Headers(response.headers);
