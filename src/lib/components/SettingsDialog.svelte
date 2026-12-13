@@ -333,8 +333,8 @@
     transform: translate(-50%, -50%);
     z-index: 101;
     width: min(680px, calc(100vw - 2rem));
-    max-height: calc(100vh - 2rem);
-    overflow-y: auto;
+    height: min(540px, calc(100vh - 2rem));
+    overflow: hidden;
     border: 1px solid var(--border);
     border-radius: 0.85rem;
     background: var(--bg);
@@ -345,7 +345,7 @@
 
   :global(.art-settings-layout) {
     display: flex;
-    min-height: 310px;
+    height: 100%;
   }
 
   .art-settings-sidebar {
@@ -355,6 +355,7 @@
     width: 164px;
     flex-shrink: 0;
     padding: 1.15rem 0.75rem;
+    box-sizing: border-box;
     border-right: 1px solid var(--border-subtle);
   }
 
@@ -407,9 +408,12 @@
   .art-settings-main {
     flex: 1;
     min-width: 0;
+    min-height: 0;
+    overflow-y: auto;
     display: flex;
     flex-direction: column;
     padding: 1.1rem 1.35rem 1.4rem;
+    box-sizing: border-box;
   }
 
   .art-settings-section-header {
