@@ -485,10 +485,7 @@
     .mermaid-diagram {
       position: relative;
       margin: 1.5rem 0;
-      padding: 1rem;
-      border: 1px solid var(--border);
-      border-radius: 0.625rem;
-      background: var(--bg);
+      padding: 0.75rem 0;
       overflow-x: auto;
       display: flex;
       justify-content: center;
