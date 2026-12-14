@@ -526,10 +526,19 @@
     }
 
     .callout-title {
+      display: flex;
+      align-items: center;
+      gap: 0.4rem;
       margin: 0 0 0.4rem;
       font-size: 0.85rem;
       font-weight: 600;
       color: var(--callout-accent, var(--link));
+    }
+
+    .callout-icon {
+      display: inline-flex;
+      align-items: center;
+      flex-shrink: 0;
     }
 
     .callout-note {

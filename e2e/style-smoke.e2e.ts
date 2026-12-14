@@ -16,9 +16,10 @@ test('markdown kitchen sink prose, callouts, math, and mermaid lightbox styles',
 }) => {
   await signIn(page, '/e/markdown-kitchen-sink');
 
-  // Callout: non-transparent background, visible border, accented title
+  // Callout: non-transparent background, visible border, accented title + icon
   const callout = page.locator('.markdown-body .callout').first();
   await expect(callout).toBeVisible();
+  await expect(callout.locator('.callout-title .callout-icon svg')).toBeVisible();
   const calloutStyles = await callout.evaluate((el) => {
     const cs = getComputedStyle(el);
     const title = el.querySelector('.callout-title');

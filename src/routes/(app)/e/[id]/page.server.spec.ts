@@ -92,7 +92,8 @@ describe('/e/[id] page server load', () => {
     expect(result.html).toContain('<svg ');
     expect(result.html).toContain('class="pele ');
     expect(result.html).toContain('class="callout callout-warning"');
-    expect(result.html).toContain('<p class="callout-title">Warning</p>');
+    expect(result.html).toContain('<p class="callout-title"><span class="callout-icon"><svg');
+    expect(result.html).toContain('</span>Warning</p>');
     expect(result.html).toContain('Keep secrets out of git.');
     expect(result.html).toContain('class="katex"');
     expect(result.html).toContain('class="katex-display"');
