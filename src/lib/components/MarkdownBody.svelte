@@ -1,18 +1,136 @@
 <script lang="ts">
   import 'katex/dist/katex.min.css';
-  import { X } from '@lucide/svelte';
+  import { Check, Copy, Minus, Plus, RotateCcw, X } from '@lucide/svelte';
   import { Dialog } from 'bits-ui';
   import { getAllContexts, mount, unmount } from 'svelte';
   import type { Attachment } from 'svelte/attachments';
   import CopyCodeButton from './CopyCodeButton.svelte';
+  import MermaidActions from './MermaidActions.svelte';
+  import Tooltip from './Tooltip.svelte';
 
   type LightboxItem =
     | { kind: 'image'; src: string; alt: string }
-    | { kind: 'svg'; html: string; alt: string };
+    | { kind: 'svg'; html: string; alt: string; source: string };
+
+  const MIN_SCALE = 0.5;
+  const MAX_SCALE = 6;
+  const ZOOM_STEP = 1.25;
 
   let { html }: { html: string } = $props();
   let lightbox = $state<LightboxItem | null>(null);
+  let scale = $state(1);
+  let tx = $state(0);
+  let ty = $state(0);
+  let dragging = $state(false);
+  let dragStart = { x: 0, y: 0, tx: 0, ty: 0 };
+  let copiedSource = $state(false);
+  let copyTimer: ReturnType<typeof setTimeout> | undefined;
+
   const context = getAllContexts();
+
+  function clampScale(next: number): number {
+    return Math.min(MAX_SCALE, Math.max(MIN_SCALE, Math.round(next * 100) / 100));
+  }
+
+  function resetView() {
+    scale = 1;
+    tx = 0;
+    ty = 0;
+  }
+
+  function openLightbox(item: LightboxItem) {
+    resetView();
+    copiedSource = false;
+    lightbox = item;
+  }
+
+  function zoomBy(factor: number, originX?: number, originY?: number, targetEl?: HTMLElement) {
+    const nextScale = clampScale(scale * factor);
+    if (nextScale === scale) return;
+
+    if (originX !== undefined && originY !== undefined && targetEl) {
+      const rect = targetEl.getBoundingClientRect();
+      const cx = originX - (rect.left + rect.width / 2);
+      const cy = originY - (rect.top + rect.height / 2);
+      const ratio = nextScale / scale;
+      tx = cx - (cx - tx) * ratio;
+      ty = cy - (cy - ty) * ratio;
+    }
+
+    scale = nextScale;
+  }
+
+  function handleWheel(event: WheelEvent) {
+    event.preventDefault();
+    const factor = event.deltaY < 0 ? 1.15 : 1 / 1.15;
+    zoomBy(factor, event.clientX, event.clientY, event.currentTarget as HTMLElement);
+  }
+
+  function handlePointerDown(event: PointerEvent) {
+    if (event.button !== 0) return;
+    if ((event.target as HTMLElement | null)?.closest('button')) return;
+    dragging = true;
+    dragStart = { x: event.clientX, y: event.clientY, tx, ty };
+    (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
+  }
+
+  function handlePointerMove(event: PointerEvent) {
+    if (!dragging) return;
+    tx = dragStart.tx + (event.clientX - dragStart.x);
+    ty = dragStart.ty + (event.clientY - dragStart.y);
+  }
+
+  function handlePointerUp(event: PointerEvent) {
+    if (!dragging) return;
+    dragging = false;
+    try {
+      (event.currentTarget as HTMLElement).releasePointerCapture(event.pointerId);
+    } catch {
+      // Ignore if pointer capture was already released
+    }
+  }
+
+  function handleDoubleClick(event: MouseEvent) {
+    if ((event.target as HTMLElement | null)?.closest('button')) return;
+    if (scale === 1 && tx === 0 && ty === 0) {
+      zoomBy(2, event.clientX, event.clientY, event.currentTarget as HTMLElement);
+    } else {
+      resetView();
+    }
+  }
+
+  function handleWindowKeydown(event: KeyboardEvent) {
+    if (!lightbox) return;
+    if (event.metaKey || event.ctrlKey || event.altKey) return;
+
+    if (event.key === '+' || event.key === '=') {
+      event.preventDefault();
+      zoomBy(ZOOM_STEP);
+    } else if (event.key === '-' || event.key === '_') {
+      event.preventDefault();
+      zoomBy(1 / ZOOM_STEP);
+    } else if (event.key === '0') {
+      event.preventDefault();
+      resetView();
+    }
+  }
+
+  async function copyLightboxSource() {
+    if (!lightbox || lightbox.kind !== 'svg' || !lightbox.source) return;
+    try {
+      await navigator.clipboard.writeText(lightbox.source);
+      copiedSource = true;
+      clearTimeout(copyTimer);
+      copyTimer = setTimeout(() => {
+        copiedSource = false;
+      }, 2000);
+    } catch {
+      // Ignore clipboard permission errors
+    }
+  }
+
+  let isTransformed = $derived(scale !== 1 || tx !== 0 || ty !== 0);
+  let zoomPercent = $derived(`${Math.round(scale * 100)}%`);
 
   function enhanceContent(content: string): Attachment<HTMLElement> {
     void content;
@@ -44,14 +162,31 @@
 
       const openTarget = (el: Element) => {
         if (el instanceof HTMLImageElement) {
-          lightbox = { kind: 'image', src: el.currentSrc || el.src, alt: el.alt || '' };
+          openLightbox({ kind: 'image', src: el.currentSrc || el.src, alt: el.alt || '' });
           return;
         }
         const svg = el.querySelector('svg');
         if (svg) {
-          lightbox = { kind: 'svg', html: svg.outerHTML, alt: 'Mermaid diagram' };
+          const source = el.getAttribute('data-mermaid-source') ?? '';
+          openLightbox({ kind: 'svg', html: svg.outerHTML, alt: 'Mermaid diagram', source });
         }
       };
+
+      for (const diagram of container.querySelectorAll('.mermaid-diagram')) {
+        if (!(diagram instanceof HTMLElement)) continue;
+        const source = diagram.getAttribute('data-mermaid-source') ?? '';
+        const actionsInstance = mount(MermaidActions, {
+          target: diagram,
+          context,
+          props: {
+            source,
+            onExpand: () => openTarget(diagram)
+          }
+        });
+        cleanups.push(() => {
+          unmount(actionsInstance);
+        });
+      }
 
       const zoomables = container.querySelectorAll('img:not(a img), .mermaid-diagram');
       for (const el of zoomables) {
@@ -69,6 +204,7 @@
 
         const onClick = () => openTarget(el);
         const onKeydown = (event: KeyboardEvent) => {
+          if (event.target !== el) return;
           if (event.key === 'Enter' || event.key === ' ') {
             event.preventDefault();
             openTarget(el);
@@ -92,6 +228,8 @@
   }
 </script>
 
+<svelte:window onkeydown={handleWindowKeydown} />
+
 <div class="markdown-body" {@attach enhanceContent(html)}>
   <!-- eslint-disable-next-line svelte/no-at-html-tags -->
   {@html html}
@@ -100,7 +238,10 @@
 <Dialog.Root
   open={lightbox !== null}
   onOpenChange={(nextOpen) => {
-    if (!nextOpen) lightbox = null;
+    if (!nextOpen) {
+      lightbox = null;
+      resetView();
+    }
   }}
 >
   <Dialog.Portal>
@@ -109,23 +250,103 @@
       class="art-lightbox-dialog"
       aria-label={lightbox?.alt || 'Expanded media preview'}
     >
-      <Dialog.Close class="art-lightbox-close" aria-label="Close preview">
-        <X size={18} strokeWidth={2} aria-hidden="true" />
-      </Dialog.Close>
+      <div class="art-lightbox-top-actions">
+        {#if lightbox?.kind === 'svg' && lightbox.source}
+          <Tooltip label={copiedSource ? 'Copied!' : 'Copy Mermaid source'}>
+            {#snippet trigger({ props })}
+              <button
+                {...props}
+                type="button"
+                class={['art-lightbox-icon-btn', copiedSource && 'copied']}
+                aria-label={copiedSource ? 'Copied' : 'Copy Mermaid source'}
+                onclick={copyLightboxSource}
+              >
+                {#if copiedSource}
+                  <Check size={16} strokeWidth={2.2} aria-hidden="true" />
+                {:else}
+                  <Copy size={16} strokeWidth={2} aria-hidden="true" />
+                {/if}
+              </button>
+            {/snippet}
+          </Tooltip>
+        {/if}
 
-      {#if lightbox?.kind === 'image'}
-        <figure class="art-lightbox-figure">
-          <img src={lightbox.src} alt={lightbox.alt} class="art-lightbox-img" />
-          {#if lightbox.alt}
-            <figcaption class="art-lightbox-caption">{lightbox.alt}</figcaption>
+        <Dialog.Close class="art-lightbox-icon-btn" aria-label="Close preview">
+          <X size={18} strokeWidth={2} aria-hidden="true" />
+        </Dialog.Close>
+      </div>
+
+      <!-- svelte-ignore a11y_no_static_element_interactions -->
+      <div
+        class={['art-lightbox-stage', dragging && 'dragging']}
+        onwheel={handleWheel}
+        onpointerdown={handlePointerDown}
+        onpointermove={handlePointerMove}
+        onpointerup={handlePointerUp}
+        onpointercancel={handlePointerUp}
+        ondblclick={handleDoubleClick}
+      >
+        <div
+          class="art-lightbox-viewport"
+          style="transform: translate3d({tx}px, {ty}px, 0) scale({scale});"
+        >
+          {#if lightbox?.kind === 'image'}
+            <img
+              src={lightbox.src}
+              alt={lightbox.alt}
+              class="art-lightbox-img"
+              draggable="false"
+            />
+          {:else if lightbox?.kind === 'svg'}
+            <div class="art-lightbox-svg">
+              <!-- eslint-disable-next-line svelte/no-at-html-tags -->
+              {@html lightbox.html}
+            </div>
           {/if}
-        </figure>
-      {:else if lightbox?.kind === 'svg'}
-        <div class="art-lightbox-svg">
-          <!-- eslint-disable-next-line svelte/no-at-html-tags -->
-          {@html lightbox.html}
         </div>
+      </div>
+
+      {#if lightbox?.kind === 'image' && lightbox.alt}
+        <p class="art-lightbox-caption">{lightbox.alt}</p>
       {/if}
+
+      <div class="art-lightbox-zoom-bar" role="toolbar" aria-label="Zoom controls">
+        <button
+          type="button"
+          class="art-lightbox-zoom-btn"
+          aria-label="Zoom out (-)"
+          title="Zoom out (-)"
+          disabled={scale <= MIN_SCALE}
+          onclick={() => zoomBy(1 / ZOOM_STEP)}
+        >
+          <Minus size={15} strokeWidth={2} aria-hidden="true" />
+        </button>
+
+        <button
+          type="button"
+          class="art-lightbox-zoom-level"
+          aria-label="Reset view (0)"
+          title="Reset view (0)"
+          disabled={!isTransformed}
+          onclick={resetView}
+        >
+          {#if isTransformed}
+            <RotateCcw size={12} strokeWidth={2} aria-hidden="true" />
+          {/if}
+          <span>{zoomPercent}</span>
+        </button>
+
+        <button
+          type="button"
+          class="art-lightbox-zoom-btn"
+          aria-label="Zoom in (+)"
+          title="Zoom in (+)"
+          disabled={scale >= MAX_SCALE}
+          onclick={() => zoomBy(ZOOM_STEP)}
+        >
+          <Plus size={15} strokeWidth={2} aria-hidden="true" />
+        </button>
+      </div>
     </Dialog.Content>
   </Dialog.Portal>
 </Dialog.Root>
@@ -249,28 +470,26 @@
       background: transparent;
       padding: 0;
       font-size: 0.875rem;
+      color: inherit;
     }
 
-    blockquote {
-      margin-left: 0;
-      padding: 0.2rem 1rem;
-      border-left: 3px solid var(--border-quote);
-      color: var(--text-blockquote);
+    pre.shiki,
+    pre.shiki code {
+      background: var(--pre-bg);
     }
 
-    blockquote > :first-child {
-      margin-top: 0;
-    }
-
-    blockquote > :last-child {
-      margin-bottom: 0;
+    .katex-display {
+      overflow-x: auto;
+      overflow-y: hidden;
+      padding: 0.35rem 0;
     }
 
     .mermaid-diagram {
+      position: relative;
       margin: 1.5rem 0;
       padding: 1rem;
+      border-radius: 0.5rem;
       border: 1px solid var(--border);
-      border-radius: 0.625rem;
       background: var(--bg);
       overflow-x: auto;
       display: flex;
@@ -282,63 +501,72 @@
       height: auto;
     }
 
-    .katex {
-      font-size: 1.08em;
-    }
-
-    .katex-display {
-      overflow-x: auto;
-      overflow-y: hidden;
-      padding: 0.4rem 0;
-    }
-
-    .katex-display .katex {
-      font-size: 1.15em;
+    blockquote {
+      border-left: 3px solid var(--border-quote);
+      margin-left: 0;
+      padding: 0.15rem 1rem;
+      color: var(--text-muted);
     }
 
     .callout {
       margin: 1.25rem 0;
-      padding: 0.9rem 1.05rem;
-      border: 1px solid color-mix(in srgb, var(--callout-accent, var(--link)) 25%, var(--border));
-      border-radius: 0.625rem;
-      background: color-mix(in srgb, var(--callout-accent, var(--link)) 9%, var(--bg));
+      padding: 0.85rem 1rem;
+      border: 1px solid var(--border);
+      border-left: 4px solid var(--callout-accent);
+      border-radius: 0.5rem;
+      background: var(--callout-bg);
+    }
+
+    .callout-title {
+      display: flex;
+      align-items: center;
+      gap: 0.45rem;
+      margin: 0 0 0.4rem;
+      font-size: 0.85rem;
+      font-weight: 600;
+      color: var(--callout-accent);
+      letter-spacing: 0.01em;
+    }
+
+    .callout-icon {
+      display: inline-flex;
+      flex-shrink: 0;
     }
 
     .callout > :last-child {
       margin-bottom: 0;
     }
 
-    .callout-title {
-      margin: 0 0 0.4rem;
-      font-size: 0.85rem;
-      font-weight: 600;
-      color: var(--callout-accent, var(--link));
-    }
-
     .callout-note {
-      --callout-accent: #3b82f6;
+      --callout-accent: var(--callout-note-accent);
+      --callout-bg: var(--callout-note-bg);
     }
 
     .callout-tip {
-      --callout-accent: #22c55e;
+      --callout-accent: var(--callout-tip-accent);
+      --callout-bg: var(--callout-tip-bg);
     }
 
     .callout-important {
-      --callout-accent: #a855f7;
+      --callout-accent: var(--callout-important-accent);
+      --callout-bg: var(--callout-important-bg);
     }
 
     .callout-warning {
-      --callout-accent: #eab308;
+      --callout-accent: var(--callout-warning-accent);
+      --callout-bg: var(--callout-warning-bg);
     }
 
     .callout-caution {
-      --callout-accent: #ef4444;
+      --callout-accent: var(--callout-caution-accent);
+      --callout-bg: var(--callout-caution-bg);
     }
 
     table {
       width: 100%;
       border-collapse: collapse;
-      font-size: 0.925rem;
+      display: block;
+      overflow-x: auto;
     }
 
     th,
@@ -364,8 +592,8 @@
     position: fixed;
     inset: 0;
     z-index: 90;
-    background: rgba(0, 0, 0, 0.72);
-    backdrop-filter: blur(4px);
+    background: rgba(0, 0, 0, 0.76);
+    backdrop-filter: blur(6px);
   }
 
   :global(.art-lightbox-dialog) {
@@ -374,80 +602,193 @@
     left: 50%;
     transform: translate(-50%, -50%);
     z-index: 91;
-    max-width: 92vw;
-    max-height: 90vh;
+    width: min(95vw, 1600px);
+    height: 92vh;
     outline: none;
     display: flex;
     flex-direction: column;
-    align-items: center;
-    justify-content: center;
-  }
-
-  :global(.art-lightbox-close) {
-    position: fixed;
-    top: 1rem;
-    right: 1rem;
-    z-index: 92;
-    width: 2.25rem;
-    height: 2.25rem;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    border-radius: 9999px;
-    border: 1px solid var(--border);
-    background: var(--bg);
-    color: var(--text);
-    cursor: pointer;
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
-  }
-
-  :global(.art-lightbox-close:hover),
-  :global(.art-lightbox-close:focus-visible) {
-    background: var(--surface);
-  }
-
-  :global(.art-lightbox-figure) {
-    margin: 0;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 0.65rem;
-  }
-
-  :global(.art-lightbox-img) {
-    max-width: 90vw;
-    max-height: 82vh;
-    width: auto;
-    height: auto;
-    border-radius: 0.5rem;
-    background: var(--bg);
-    box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
-  }
-
-  :global(.art-lightbox-caption) {
-    font-size: 0.85rem;
-    color: #e4e4e7;
-    text-align: center;
-    max-width: 72ch;
-  }
-
-  :global(.art-lightbox-svg) {
-    max-width: 90vw;
-    max-height: 85vh;
-    overflow: auto;
-    padding: 1.5rem;
     border-radius: 0.75rem;
     border: 1px solid var(--border);
     background: var(--bg);
-    box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
+    box-shadow: 0 24px 64px rgba(0, 0, 0, 0.55);
+    overflow: hidden;
+  }
+
+  :global(.art-lightbox-top-actions) {
+    position: absolute;
+    top: 0.75rem;
+    right: 0.75rem;
+    z-index: 4;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+  }
+
+  :global(.art-lightbox-icon-btn) {
+    width: 2.15rem;
+    height: 2.15rem;
+    padding: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 0.5rem;
+    border: 1px solid var(--border);
+    background: color-mix(in srgb, var(--bg) 88%, transparent);
+    backdrop-filter: blur(8px);
+    color: var(--text);
+    cursor: pointer;
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.2);
+    transition:
+      background-color 120ms ease,
+      border-color 120ms ease,
+      color 120ms ease;
+  }
+
+  :global(.art-lightbox-icon-btn:hover),
+  :global(.art-lightbox-icon-btn:focus-visible) {
+    background: var(--surface);
+  }
+
+  :global(.art-lightbox-icon-btn.copied) {
+    color: var(--copy-success);
+    border-color: var(--copy-success-border);
+  }
+
+  :global(.art-lightbox-stage) {
+    position: relative;
+    flex: 1;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: grab;
+    touch-action: none;
+    user-select: none;
+  }
+
+  :global(.art-lightbox-stage.dragging) {
+    cursor: grabbing;
+  }
+
+  :global(.art-lightbox-viewport) {
+    width: 100%;
+    height: 100%;
+    padding: 3rem 2.5rem 3.5rem;
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transform-origin: center center;
+    will-change: transform;
+  }
+
+  :global(.art-lightbox-img) {
+    max-width: 100%;
+    max-height: 100%;
+    width: auto;
+    height: auto;
+    object-fit: contain;
+    border-radius: 0.5rem;
+    pointer-events: none;
+    user-select: none;
+  }
+
+  :global(.art-lightbox-svg) {
+    width: 100%;
+    height: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
   }
 
   :global(.art-lightbox-svg svg) {
     display: block;
-    width: auto;
-    height: auto;
-    min-width: min(760px, 80vw);
-    max-width: 85vw;
-    max-height: 78vh;
+    width: 100% !important;
+    height: 100% !important;
+    max-width: 100% !important;
+    max-height: 100% !important;
+  }
+
+  :global(.art-lightbox-caption) {
+    margin: 0;
+    padding: 0.55rem 1rem;
+    border-top: 1px solid var(--border);
+    font-size: 0.85rem;
+    color: var(--text-muted);
+    text-align: center;
+    background: var(--surface-subtle);
+  }
+
+  :global(.art-lightbox-zoom-bar) {
+    position: absolute;
+    right: 0.85rem;
+    bottom: 0.85rem;
+    z-index: 4;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.15rem;
+    padding: 0.2rem;
+    border-radius: 0.55rem;
+    border: 1px solid var(--border);
+    background: color-mix(in srgb, var(--bg) 90%, transparent);
+    backdrop-filter: blur(8px);
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.25);
+  }
+
+  :global(.art-lightbox-zoom-btn),
+  :global(.art-lightbox-zoom-level) {
+    height: 1.9rem;
+    border: 0;
+    border-radius: 0.4rem;
+    background: transparent;
+    color: var(--text);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition:
+      background-color 120ms ease,
+      color 120ms ease,
+      opacity 120ms ease;
+  }
+
+  :global(.art-lightbox-zoom-btn) {
+    width: 1.9rem;
+    padding: 0;
+  }
+
+  :global(.art-lightbox-zoom-level) {
+    min-width: 3.6rem;
+    padding: 0 0.45rem;
+    gap: 0.3rem;
+    font-size: 0.78rem;
+    font-variant-numeric: tabular-nums;
+    font-weight: 500;
+  }
+
+  :global(.art-lightbox-zoom-btn:hover:not(:disabled)),
+  :global(.art-lightbox-zoom-btn:focus-visible:not(:disabled)),
+  :global(.art-lightbox-zoom-level:hover:not(:disabled)),
+  :global(.art-lightbox-zoom-level:focus-visible:not(:disabled)) {
+    background: var(--surface);
+  }
+
+  :global(.art-lightbox-zoom-btn:disabled),
+  :global(.art-lightbox-zoom-level:disabled) {
+    opacity: 0.45;
+    cursor: default;
+  }
+
+  @media (max-width: 640px) {
+    :global(.art-lightbox-dialog) {
+      width: 96vw;
+      height: 92vh;
+    }
+
+    :global(.art-lightbox-viewport) {
+      padding: 3rem 1rem 3.5rem;
+    }
   }
 </style>

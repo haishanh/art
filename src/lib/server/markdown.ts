@@ -264,7 +264,10 @@ function rehypeMermaidPele() {
                 node.children[i] = {
                   type: 'element',
                   tagName: 'div',
-                  properties: { className: ['mermaid-diagram'] },
+                  properties: {
+                    className: ['mermaid-diagram'],
+                    dataMermaidSource: source
+                  },
                   children: [{ type: 'raw', value: svg }]
                 };
                 continue;
