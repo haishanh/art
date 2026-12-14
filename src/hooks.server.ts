@@ -25,6 +25,7 @@ import {
   parseDarkTheme,
   parseLightTheme
 } from '#lib/themes.ts';
+import { resolveTimeZone, TIMEZONE_COOKIE } from '#lib/timezone.ts';
 
 function isPublicPath(pathname: string): boolean {
   return (
@@ -91,11 +92,13 @@ export const handle: Handle = async ({ event, resolve }) => {
   const darkTheme = parseDarkTheme(cookies.get(DARK_THEME_COOKIE));
   const articleWidth = parseArticleWidth(cookies.get(ARTICLE_WIDTH_COOKIE));
   const articleFont = parseArticleFont(cookies.get(ARTICLE_FONT_COOKIE));
+  const timeZone = resolveTimeZone(cookies.get(TIMEZONE_COOKIE), event.platform?.cf?.timezone);
   event.locals.theme = theme;
   event.locals.lightTheme = lightTheme;
   event.locals.darkTheme = darkTheme;
   event.locals.articleWidth = articleWidth;
   event.locals.articleFont = articleFont;
+  event.locals.timeZone = timeZone;
   event.locals.authenticated = false;
 
   const db = getEnv().DB;

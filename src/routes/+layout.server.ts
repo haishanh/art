@@ -7,6 +7,7 @@ export const load: LayoutServerLoad = ({ locals }) => {
     darkTheme: locals.darkTheme,
     articleWidth: locals.articleWidth,
     articleFont: locals.articleFont,
+    timeZone: locals.timeZone,
     authenticated: locals.authenticated
   };
 };

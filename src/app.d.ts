@@ -17,6 +17,7 @@ declare global {
       darkTheme: DarkThemeId;
       articleWidth: ArticleWidth;
       articleFont: ArticleFont;
+      timeZone: string;
       authenticated: boolean;
     }
     // interface PageData {}

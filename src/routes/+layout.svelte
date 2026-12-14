@@ -9,11 +9,13 @@
   import '@fontsource-variable/literata/wght-italic.css';
   import '@fontsource-variable/jetbrains-mono/index.css';
   import '#lib/styles/theme.css';
+  import { onMount } from 'svelte';
   import { Tooltip } from 'bits-ui';
   import CommandPalette from '#lib/components/CommandPalette.svelte';
   import SettingsDialog from '#lib/components/SettingsDialog.svelte';
   import ThemeToggle from '#lib/components/ThemeToggle.svelte';
   import { ThemePreferences } from '#lib/theme.svelte.ts';
+  import { parseTimeZone, TIMEZONE_COOKIE } from '#lib/timezone.ts';
   import type { LayoutProps } from './$types';
 
   let { data, children }: LayoutProps = $props();
@@ -25,6 +27,20 @@
     articleWidth: data.articleWidth,
     articleFont: data.articleFont
   }));
+
+  onMount(() => {
+    const browserTz = parseTimeZone(Intl.DateTimeFormat().resolvedOptions().timeZone);
+    if (!browserTz) return;
+    const cookiePrefix = `${TIMEZONE_COOKIE}=`;
+    const currentCookie = document.cookie
+      .split('; ')
+      .find((entry) => entry.startsWith(cookiePrefix))
+      ?.slice(cookiePrefix.length);
+    if (currentCookie !== encodeURIComponent(browserTz)) {
+      const secure = location.protocol === 'https:' ? '; secure' : '';
+      document.cookie = `${TIMEZONE_COOKIE}=${encodeURIComponent(browserTz)}; path=/; max-age=31536000; samesite=lax${secure}`;
+    }
+  });
 </script>
 
 <svelte:head>
