@@ -470,26 +470,29 @@
       background: transparent;
       padding: 0;
       font-size: 0.875rem;
-      color: inherit;
     }
 
-    pre.shiki,
-    pre.shiki code {
-      background: var(--pre-bg);
+    blockquote {
+      margin-left: 0;
+      padding: 0.2rem 1rem;
+      border-left: 3px solid var(--border-quote);
+      color: var(--text-blockquote);
     }
 
-    .katex-display {
-      overflow-x: auto;
-      overflow-y: hidden;
-      padding: 0.35rem 0;
+    blockquote > :first-child {
+      margin-top: 0;
+    }
+
+    blockquote > :last-child {
+      margin-bottom: 0;
     }
 
     .mermaid-diagram {
       position: relative;
       margin: 1.5rem 0;
       padding: 1rem;
-      border-radius: 0.5rem;
       border: 1px solid var(--border);
+      border-radius: 0.625rem;
       background: var(--bg);
       overflow-x: auto;
       display: flex;
@@ -501,72 +504,63 @@
       height: auto;
     }
 
-    blockquote {
-      border-left: 3px solid var(--border-quote);
-      margin-left: 0;
-      padding: 0.15rem 1rem;
-      color: var(--text-muted);
+    .katex {
+      font-size: 1.08em;
+    }
+
+    .katex-display {
+      overflow-x: auto;
+      overflow-y: hidden;
+      padding: 0.4rem 0;
+    }
+
+    .katex-display .katex {
+      font-size: 1.15em;
     }
 
     .callout {
       margin: 1.25rem 0;
-      padding: 0.85rem 1rem;
-      border: 1px solid var(--border);
-      border-left: 4px solid var(--callout-accent);
-      border-radius: 0.5rem;
-      background: var(--callout-bg);
-    }
-
-    .callout-title {
-      display: flex;
-      align-items: center;
-      gap: 0.45rem;
-      margin: 0 0 0.4rem;
-      font-size: 0.85rem;
-      font-weight: 600;
-      color: var(--callout-accent);
-      letter-spacing: 0.01em;
-    }
-
-    .callout-icon {
-      display: inline-flex;
-      flex-shrink: 0;
+      padding: 0.9rem 1.05rem;
+      border: 1px solid color-mix(in srgb, var(--callout-accent, var(--link)) 25%, var(--border));
+      border-radius: 0.625rem;
+      background: color-mix(in srgb, var(--callout-accent, var(--link)) 9%, var(--bg));
     }
 
     .callout > :last-child {
       margin-bottom: 0;
     }
 
+    .callout-title {
+      margin: 0 0 0.4rem;
+      font-size: 0.85rem;
+      font-weight: 600;
+      color: var(--callout-accent, var(--link));
+    }
+
     .callout-note {
-      --callout-accent: var(--callout-note-accent);
-      --callout-bg: var(--callout-note-bg);
+      --callout-accent: #3b82f6;
     }
 
     .callout-tip {
-      --callout-accent: var(--callout-tip-accent);
-      --callout-bg: var(--callout-tip-bg);
+      --callout-accent: #22c55e;
     }
 
     .callout-important {
-      --callout-accent: var(--callout-important-accent);
-      --callout-bg: var(--callout-important-bg);
+      --callout-accent: #a855f7;
     }
 
     .callout-warning {
-      --callout-accent: var(--callout-warning-accent);
-      --callout-bg: var(--callout-warning-bg);
+      --callout-accent: #eab308;
     }
 
     .callout-caution {
-      --callout-accent: var(--callout-caution-accent);
-      --callout-bg: var(--callout-caution-bg);
+      --callout-accent: #ef4444;
     }
 
     table {
       width: 100%;
       border-collapse: collapse;
-      display: block;
-      overflow-x: auto;
+      font-size: 0.925rem;
     }
 
     th,
