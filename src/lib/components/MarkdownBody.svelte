@@ -6,7 +6,6 @@
   import type { Attachment } from 'svelte/attachments';
   import CopyCodeButton from './CopyCodeButton.svelte';
   import MermaidActions from './MermaidActions.svelte';
-  import Tooltip from './Tooltip.svelte';
 
   type LightboxItem =
     | { kind: 'image'; src: string; alt: string }
@@ -252,26 +251,22 @@
     >
       <div class="art-lightbox-top-actions">
         {#if lightbox?.kind === 'svg' && lightbox.source}
-          <Tooltip label={copiedSource ? 'Copied!' : 'Copy Mermaid source'}>
-            {#snippet trigger({ props })}
-              <button
-                {...props}
-                type="button"
-                class={['art-lightbox-icon-btn', copiedSource && 'copied']}
-                aria-label={copiedSource ? 'Copied' : 'Copy Mermaid source'}
-                onclick={copyLightboxSource}
-              >
-                {#if copiedSource}
-                  <Check size={16} strokeWidth={2.2} aria-hidden="true" />
-                {:else}
-                  <Copy size={16} strokeWidth={2} aria-hidden="true" />
-                {/if}
-              </button>
-            {/snippet}
-          </Tooltip>
+          <button
+            type="button"
+            class={['art-lightbox-icon-btn', copiedSource && 'copied']}
+            aria-label={copiedSource ? 'Copied' : 'Copy Mermaid source'}
+            title={copiedSource ? 'Copied!' : 'Copy Mermaid source'}
+            onclick={copyLightboxSource}
+          >
+            {#if copiedSource}
+              <Check size={16} strokeWidth={2.2} aria-hidden="true" />
+            {:else}
+              <Copy size={16} strokeWidth={2} aria-hidden="true" />
+            {/if}
+          </button>
         {/if}
 
-        <Dialog.Close class="art-lightbox-icon-btn" aria-label="Close preview">
+        <Dialog.Close class="art-lightbox-icon-btn" aria-label="Close preview" title="Close (Esc)">
           <X size={18} strokeWidth={2} aria-hidden="true" />
         </Dialog.Close>
       </div>
