@@ -49,6 +49,7 @@ export const load: PageServerLoad = async ({ params, url, request, locals, platf
 
   return {
     share: {
+      token: share.token,
       title: share.title,
       kind: share.kind,
       created_at: share.created_at,

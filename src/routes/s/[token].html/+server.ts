@@ -22,13 +22,23 @@ export const GET: RequestHandler = async ({ params, url, locals }) => {
     darkTheme: locals?.darkTheme ?? DEFAULT_DARK_THEME
   });
 
-  return new Response(html, {
-    status: 200,
-    headers: {
-      'content-type': 'text/html; charset=utf-8',
-      'content-security-policy': STANDALONE_HTML_CSP,
-      'x-content-type-options': 'nosniff',
-      'x-robots-tag': 'noindex, nofollow'
-    }
+  const headers = new Headers({
+    'content-type': 'text/html; charset=utf-8',
+    'content-security-policy': STANDALONE_HTML_CSP,
+    'x-content-type-options': 'nosniff',
+    'x-robots-tag': 'noindex, nofollow',
+    'cache-control': 'private, no-store'
   });
+
+  if (url.searchParams.get('download') === '1') {
+    const slug =
+      share.title
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/^-+|-+$/g, '')
+        .slice(0, 64) || 'shared-artifact';
+    headers.set('content-disposition', `attachment; filename="${slug}.html"`);
+  }
+
+  return new Response(html, { status: 200, headers });
 };
