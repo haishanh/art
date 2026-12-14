@@ -18,6 +18,11 @@ import {
   uploadImageFromUrl,
   upsertArtifact
 } from './artifacts.ts';
+import {
+  getMermaidSyntaxCatalog,
+  lookupMermaidSyntax,
+  validateMermaidBlocks
+} from './mermaid-syntax.ts';
 import { createArtifactShare, listShares, revokeShare } from './shares.ts';
 
 export interface McpServerContext {
@@ -42,7 +47,9 @@ function errorResult(message: string) {
 const MCP_INSTRUCTIONS = [
   'Markdown Artifacts server (Cloudflare D1 + R2).',
   '- The artifact `title` is already rendered as the page <h1>; start `content` headings at `##` instead of repeating the title as `#`.',
-  '- Supported Markdown: GFM (tables, task lists, strikethrough, footnotes), GitHub callouts (`> [!NOTE]`, `TIP`, `IMPORTANT`, `WARNING`, `CAUTION`), KaTeX math (`$...$` and `$$...$$`), Mermaid diagrams (```mermaid), and Shiki syntax highlighting.',
+  '- Supported Markdown: GFM (tables, task lists, strikethrough, footnotes), GitHub callouts (`> [!NOTE]`, `TIP`, `IMPORTANT`, `WARNING`, `CAUTION`), KaTeX math (`$...$` and `$$...$$`), Shiki syntax highlighting, and Mermaid 12.1.0 diagrams (```mermaid, rendered by Pele).',
+  '- Available Mermaid diagram types: Flow/Process (`flowchart`, `sequenceDiagram`, `stateDiagram-v2`, `swimlane-beta`, `agentflow-beta`); Architecture/Systems (`architecture-beta`, `C4Context`/`C4Container`/`C4Component`, `block`, `classDiagram`, `erDiagram`, `eventmodeling`, `packet`, `treeView-beta`, `railroad-ebnf-beta`, `usecase-beta`); Data/Charts (`xychart`, `sankey`, `pie`, `quadrantChart`, `radar-beta`, `treemap-beta`, `venn-beta`); Planning/Strategy (`gantt`, `timeline`, `kanban`, `mindmap`, `journey`, `gitGraph`, `requirementDiagram`, `wardley-beta`, `cynefin-beta`, `ishikawa-beta`).',
+  '- Mermaid/Pele rules: Call `get_mermaid_syntax` before writing newer `-beta` or less-common diagram types for verified syntax. Labels support `<br>`, bold, and italic (no arbitrary HTML). Do not hardcode light/dark Mermaid themes — Pele inherits the site theme automatically. Check `mermaid_warnings` in write responses and fix any parse errors with `patch_artifact`.',
   '- Standalone HTML artifacts: pass `kind: "html"` with self-contained HTML/CSS/JS (no external CDN requests — rendered in an offline-CSP sandboxed iframe). Use the injected theme CSS variables (`--bg`, `--text`, `--text-muted`, `--border`, `--border-subtle`, `--surface`, `--surface-subtle`, `--link`, `--code-bg`) so the presentation adapts automatically to the user\'s active light/dark theme.',
   '- Prefer `patch_artifact` over `update_artifact` for incremental edits so you do not resend the entire document.',
   '- Pass `upsert: true` to `create_artifact` when writing to a known slug that may already exist.'
@@ -54,6 +61,8 @@ function artifactUrl(origin: string, id: string) {
 }
 
 function artifactWriteSummary(origin: string, artifact: Artifact) {
+  const mermaidWarnings =
+    artifact.kind === 'markdown' ? validateMermaidBlocks(artifact.content) : [];
   return {
     id: artifact.id,
     title: artifact.title,
@@ -63,7 +72,8 @@ function artifactWriteSummary(origin: string, artifact: Artifact) {
     created_at: artifact.created_at,
     updated_at: artifact.updated_at,
     content_length: artifact.content.length,
-    ...artifactUrl(origin, artifact.id)
+    ...artifactUrl(origin, artifact.id),
+    ...(mermaidWarnings.length > 0 ? { mermaid_warnings: mermaidWarnings } : {})
   };
 }
 
@@ -334,7 +344,18 @@ export function createMcpServer({ db, images, origin }: McpServerContext): McpSe
           tags,
           pinned
         });
-        return jsonResult({ ...result, ...artifactUrl(origin, result.id) });
+        let mermaidWarnings: ReturnType<typeof validateMermaidBlocks> = [];
+        if (edits && edits.length > 0) {
+          const updated = await getArtifact(db, result.id);
+          if (updated && updated.kind === 'markdown') {
+            mermaidWarnings = validateMermaidBlocks(updated.content);
+          }
+        }
+        return jsonResult({
+          ...result,
+          ...artifactUrl(origin, result.id),
+          ...(mermaidWarnings.length > 0 ? { mermaid_warnings: mermaidWarnings } : {})
+        });
       } catch (err) {
         return errorResult(err instanceof Error ? err.message : 'Failed to patch artifact.');
       }
@@ -596,6 +617,50 @@ export function createMcpServer({ db, images, origin }: McpServerContext): McpSe
         return errorResult(`Share "${token}" not found or already revoked.`);
       }
       return jsonResult({ token, revoked: true });
+    }
+  );
+
+  server.registerTool(
+    'get_mermaid_syntax',
+    {
+      title: 'Get Mermaid/Pele Syntax Reference',
+      description:
+        'Look up verified Pele-compatible Mermaid 12.1.0 syntax examples for newer or less-common diagram types (e.g. architecture-beta, agentflow-beta, swimlane-beta, radar-beta, treemap-beta, venn-beta, wardley-beta, cynefin-beta, ishikawa-beta, eventmodeling, railroad-ebnf-beta, treeView-beta, usecase-beta, sankey, xychart, kanban, packet, block, c4, quadrantChart, timeline). Omit `type` to list all available templates.',
+      annotations: {
+        readOnlyHint: true,
+        idempotentHint: true,
+        openWorldHint: false
+      },
+      inputSchema: {
+        type: z
+          .string()
+          .optional()
+          .describe(
+            'Diagram type or keyword (e.g. "architecture-beta", "radar", "wardley", "sankey"). Omit to list all available templates.'
+          )
+      }
+    },
+    async ({ type }) => {
+      if (!type || !type.trim()) {
+        return jsonResult({
+          pele_notes: [
+            'Labels support <br>, **bold**, and *italic* (no arbitrary HTML).',
+            'Do not hardcode light/dark Mermaid themes; Pele inherits the active site theme.'
+          ],
+          diagrams: getMermaidSyntaxCatalog()
+        });
+      }
+
+      const entry = lookupMermaidSyntax(type);
+      if (!entry) {
+        return errorResult(
+          `Unknown diagram type "${type}". Available types: ${getMermaidSyntaxCatalog()
+            .map((d) => d.id)
+            .join(', ')}.`
+        );
+      }
+
+      return jsonResult(entry);
     }
   );
 

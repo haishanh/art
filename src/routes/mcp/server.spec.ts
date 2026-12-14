@@ -536,4 +536,73 @@ describe('/mcp markdown artifacts server', () => {
       fetchSpy.mockRestore();
     }
   });
+
+  it('serves Mermaid/Pele syntax reference and reports mermaid_warnings on invalid blocks', async () => {
+    const listRes = await callMcp({
+      method: 'tools/call',
+      params: {
+        name: 'get_mermaid_syntax',
+        arguments: {}
+      }
+    });
+    expect(listRes.status).toBe(200);
+    const catalog = JSON.parse(listRes.body.result.content[0].text);
+    expect(catalog.diagrams.length).toBeGreaterThanOrEqual(20);
+
+    const archRes = await callMcp({
+      method: 'tools/call',
+      params: {
+        name: 'get_mermaid_syntax',
+        arguments: { type: 'architecture-beta' }
+      }
+    });
+    expect(archRes.status).toBe(200);
+    const arch = JSON.parse(archRes.body.result.content[0].text);
+    expect(arch.id).toBe('architecture');
+    expect(arch.example).toContain('architecture-beta');
+
+    const badTypeRes = await callMcp({
+      method: 'tools/call',
+      params: {
+        name: 'get_mermaid_syntax',
+        arguments: { type: 'does-not-exist' }
+      }
+    });
+    expect(badTypeRes.body.result.isError).toBe(true);
+
+    const createdRes = await callMcp({
+      method: 'tools/call',
+      params: {
+        name: 'create_artifact',
+        arguments: {
+          id: 'broken-mermaid',
+          title: 'Broken Mermaid',
+          content: '## Diagram\n\n```mermaid\nnotARealDiagram\n  a -> b\n```\n'
+        }
+      }
+    });
+    expect(createdRes.status).toBe(200);
+    const created = JSON.parse(createdRes.body.result.content[0].text);
+    expect(created.mermaid_warnings).toHaveLength(1);
+    expect(created.mermaid_warnings[0].line).toBe(3);
+
+    const patchedRes = await callMcp({
+      method: 'tools/call',
+      params: {
+        name: 'patch_artifact',
+        arguments: {
+          id: 'broken-mermaid',
+          edits: [
+            {
+              old_text: 'notARealDiagram\n  a -> b',
+              new_text: 'flowchart LR\n  A --> B'
+            }
+          ]
+        }
+      }
+    });
+    expect(patchedRes.status).toBe(200);
+    const patched = JSON.parse(patchedRes.body.result.content[0].text);
+    expect(patched.mermaid_warnings).toBeUndefined();
+  });
 });

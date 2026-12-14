@@ -240,6 +240,8 @@ function rehypeKatexDirect() {
 
 function rehypeMermaidPele() {
   return () => (tree: HastNode) => {
+    let diagramIndex = 0;
+
     function walk(node: HastNode) {
       if (!node.children) return;
 
@@ -258,7 +260,7 @@ function rehypeMermaidPele() {
             const source = extractText(codeNode).trim();
             if (source) {
               try {
-                const { svg } = renderPele(source);
+                const { svg } = renderPele(source, { idPrefix: `pele-d${++diagramIndex}-` });
                 node.children[i] = {
                   type: 'element',
                   tagName: 'div',
