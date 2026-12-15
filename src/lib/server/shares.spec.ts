@@ -7,6 +7,7 @@ import {
   isLikelyBotUserAgent,
   listShares,
   recordShareView,
+  refreshArtifactShare,
   revokeShare,
   rewriteShareImagePaths
 } from './shares.ts';
@@ -175,5 +176,106 @@ describe('artifact public snapshot shares', () => {
       )
     ).toBe(false);
     expect(isLikelyBotUserAgent(null)).toBe(false);
+  });
+
+  it('supports custom share links with validation and collision protection', async () => {
+    const env = createTestEnv();
+    await createArtifact(env.db, {
+      id: 'svelte-guide',
+      title: 'How Svelte Works',
+      content: 'Version 1'
+    });
+
+    const share = await createArtifactShare(env.db, 'svelte-guide', 'https://art.example', {
+      token: 'How-Svelte-Works-Z8CD'
+    });
+    expect(share.token).toBe('how-svelte-works-z8cd');
+    expect(share.url).toBe('https://art.example/s/how-svelte-works-z8cd');
+
+    await expect(
+      createArtifactShare(env.db, 'svelte-guide', 'https://art.example', {
+        token: 'how-svelte-works-z8cd'
+      })
+    ).rejects.toThrow('already taken');
+
+    await expect(
+      createArtifactShare(env.db, 'svelte-guide', 'https://art.example', { token: 'ab' })
+    ).rejects.toThrow('Custom link');
+
+    await expect(
+      createArtifactShare(env.db, 'svelte-guide', 'https://art.example', { token: 'bad.md' })
+    ).rejects.toThrow('Custom link');
+
+    // Revoked tokens remain reserved so old URLs cannot be silently hijacked
+    await revokeShare(env.db, 'how-svelte-works-z8cd');
+    await expect(
+      createArtifactShare(env.db, 'svelte-guide', 'https://art.example', {
+        token: 'how-svelte-works-z8cd'
+      })
+    ).rejects.toThrow('already taken');
+  });
+
+  it('refreshes an active share in place while preserving URL and view stats', async () => {
+    const env = createTestEnv();
+    await createArtifact(env.db, {
+      id: 'living-doc',
+      title: 'Draft v1',
+      content: 'Old body ![img](/images/old.png)',
+      tags: ['v1']
+    });
+    await createArtifact(env.db, {
+      id: 'other-doc',
+      title: 'Other',
+      content: 'Other body'
+    });
+
+    const share = await createArtifactShare(env.db, 'living-doc', 'https://art.example', {
+      token: 'living-doc-link',
+      expiresInDays: 30
+    });
+    const newerShare = await createArtifactShare(env.db, 'living-doc', 'https://art.example', {
+      token: 'living-doc-newer'
+    });
+    await recordShareView(env.db, share.token);
+    await recordShareView(env.db, share.token);
+
+    await updateArtifact(env.db, 'living-doc', {
+      title: 'Final v2',
+      content: 'Updated body ![img](/images/new.png)',
+      tags: ['v2']
+    });
+
+    // Cannot refresh another artifact's share
+    await expect(
+      refreshArtifactShare(env.db, 'other-doc', share.token, 'https://art.example')
+    ).rejects.toThrow('not found');
+
+    const refreshed = await refreshArtifactShare(
+      env.db,
+      'living-doc',
+      share.token,
+      'https://art.example'
+    );
+    expect(refreshed.token).toBe('living-doc-link');
+    expect(refreshed.title).toBe('Final v2');
+    expect(refreshed.tags).toEqual(['v2']);
+    expect(refreshed.image_keys).toEqual(['new.png']);
+    expect(refreshed.expires_at).toBe(share.expires_at);
+    expect(refreshed.views.total).toBe(2);
+
+    // Refreshing an older share preserves original creation order (does not jump to top)
+    const listedAfterRefresh = await listShares(env.db, 'https://art.example', {
+      artifactId: 'living-doc'
+    });
+    expect(listedAfterRefresh.map((s) => s.token)).toEqual([newerShare.token, share.token]);
+
+    const active = await getActiveShare(env.db, share.token, 'https://art.example');
+    expect(active?.content).toBe('Updated body ![img](/images/new.png)');
+
+    // Revoked share cannot be refreshed
+    await revokeShare(env.db, share.token);
+    await expect(
+      refreshArtifactShare(env.db, 'living-doc', share.token, 'https://art.example')
+    ).rejects.toThrow('not found');
   });
 });

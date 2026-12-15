@@ -23,7 +23,12 @@ import {
   lookupMermaidSyntax,
   validateMermaidBlocks
 } from './mermaid-syntax.ts';
-import { createArtifactShare, listShares, revokeShare } from './shares.ts';
+import {
+  createArtifactShare,
+  listShares,
+  refreshArtifactShare,
+  revokeShare
+} from './shares.ts';
 
 export interface McpServerContext {
   db: D1Database;
@@ -549,7 +554,7 @@ export function createMcpServer({ db, images, origin }: McpServerContext): McpSe
     {
       title: 'Create Public Share Snapshot',
       description:
-        'Create an immutable public snapshot share link (/s/<token>) for an artifact. Future edits to the artifact do not alter the snapshot.',
+        'Create a public snapshot share link (/s/<token>) for an artifact. Future edits to the artifact stay private until you explicitly call `refresh_share`.',
       annotations: {
         readOnlyHint: false,
         destructiveHint: false,
@@ -557,6 +562,12 @@ export function createMcpServer({ db, images, origin }: McpServerContext): McpSe
       },
       inputSchema: {
         artifact_id: z.string().min(1).describe('Artifact ID to snapshot and share'),
+        token: z
+          .string()
+          .optional()
+          .describe(
+            'Optional custom link name (3-64 chars: a-z, 0-9, "-", "_"). Leave omitted for a random unguessable link.'
+          ),
         expires_in_days: z
           .number()
           .positive()
@@ -564,14 +575,42 @@ export function createMcpServer({ db, images, origin }: McpServerContext): McpSe
           .describe('Optional number of days until the share link expires')
       }
     },
-    async ({ artifact_id, expires_in_days }) => {
+    async ({ artifact_id, token, expires_in_days }) => {
       try {
         const share = await createArtifactShare(db, artifact_id, origin, {
-          expiresInDays: expires_in_days
+          expiresInDays: expires_in_days,
+          token
         });
         return jsonResult(share);
       } catch (err) {
         return errorResult(err instanceof Error ? err.message : 'Failed to create share.');
+      }
+    }
+  );
+
+  server.registerTool(
+    'refresh_share',
+    {
+      title: 'Update Public Share Snapshot',
+      description:
+        'Re-capture an active public share snapshot with the latest content of its artifact while keeping the same URL and view stats.',
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false
+      },
+      inputSchema: {
+        artifact_id: z.string().min(1).describe('Artifact ID that owns the share'),
+        token: z.string().min(1).describe('Active share token to update')
+      }
+    },
+    async ({ artifact_id, token }) => {
+      try {
+        const share = await refreshArtifactShare(db, artifact_id, token, origin);
+        return jsonResult(share);
+      } catch (err) {
+        return errorResult(err instanceof Error ? err.message : 'Failed to refresh share.');
       }
     }
   );

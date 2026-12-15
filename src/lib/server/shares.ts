@@ -146,18 +146,39 @@ function toShareSummary(row: ShareRowWithViews, origin: string): ShareSummary {
   };
 }
 
+const CUSTOM_SHARE_TOKEN_PATTERN = /^[a-z0-9][a-z0-9_-]{2,63}$/;
+
 export async function createArtifactShare(
   db: D1Database,
   artifactId: string,
   origin: string,
-  options: { expiresInDays?: number } = {}
+  options: { expiresInDays?: number; token?: string } = {}
 ): Promise<ShareSummary> {
   const artifact = await getArtifact(db, artifactId);
   if (!artifact) {
     throw new Error(`Artifact "${artifactId}" not found.`);
   }
 
-  const token = randomToken(24);
+  const rawToken = options.token?.trim().toLowerCase();
+  let token: string;
+  if (rawToken) {
+    if (!CUSTOM_SHARE_TOKEN_PATTERN.test(rawToken)) {
+      throw new Error(
+        'Custom link must be 3–64 characters using lowercase letters, numbers, "-" or "_", and start with a letter or number.'
+      );
+    }
+    const taken = await db
+      .prepare('SELECT token FROM artifact_shares WHERE token = ?')
+      .bind(rawToken)
+      .first<{ token: string }>();
+    if (taken) {
+      throw new Error(`Share link "/s/${rawToken}" is already taken.`);
+    }
+    token = rawToken;
+  } else {
+    token = randomToken(24);
+  }
+
   const imageKeys = extractImageKeys(artifact.content);
   const nowDate = new Date();
   const created_at = nowDate.toISOString();
@@ -204,6 +225,51 @@ export async function createArtifactShare(
     expires_at,
     views: { ...ZERO_VIEWS }
   };
+}
+
+export async function refreshArtifactShare(
+  db: D1Database,
+  artifactId: string,
+  token: string,
+  origin: string
+): Promise<ShareSummary> {
+  const artifact = await getArtifact(db, artifactId);
+  if (!artifact) {
+    throw new Error(`Artifact "${artifactId}" not found.`);
+  }
+
+  const imageKeys = extractImageKeys(artifact.content);
+  const now = new Date().toISOString();
+
+  const result = await db
+    .prepare(
+      `UPDATE artifact_shares
+       SET title = ?, content = ?, kind = ?, tags = ?, image_keys = ?, created_at = ?
+       WHERE token = ? AND artifact_id = ? AND revoked_at IS NULL AND (expires_at IS NULL OR expires_at > ?)`
+    )
+    .bind(
+      artifact.title,
+      artifact.content,
+      artifact.kind,
+      JSON.stringify(artifact.tags),
+      JSON.stringify(imageKeys),
+      now,
+      token,
+      artifact.id,
+      now
+    )
+    .run();
+
+  if ((result.meta?.changes ?? 0) === 0) {
+    throw new Error(`Active share "${token}" not found for artifact "${artifactId}".`);
+  }
+
+  const shares = await listShares(db, origin, { artifactId: artifact.id });
+  const refreshed = shares.find((s) => s.token === token);
+  if (!refreshed) {
+    throw new Error(`Active share "${token}" not found for artifact "${artifactId}".`);
+  }
+  return refreshed;
 }
 
 export async function getActiveShare(
@@ -264,7 +330,7 @@ export async function listShares(
            FROM artifact_shares s
            ${viewsJoin}
            WHERE s.artifact_id = ? AND s.revoked_at IS NULL AND (s.expires_at IS NULL OR s.expires_at > ?)
-           ORDER BY s.created_at DESC`
+           ORDER BY s.rowid DESC`
         )
         .bind(since7d, since30d, options.artifactId, now)
         .all<ShareRowWithViews>()
@@ -274,7 +340,7 @@ export async function listShares(
            FROM artifact_shares s
            ${viewsJoin}
            WHERE s.revoked_at IS NULL AND (s.expires_at IS NULL OR s.expires_at > ?)
-           ORDER BY s.created_at DESC`
+           ORDER BY s.rowid DESC`
         )
         .bind(since7d, since30d, now)
         .all<ShareRowWithViews>();

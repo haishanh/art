@@ -2,7 +2,12 @@ import { error, fail } from '@sveltejs/kit';
 import { getEnv } from '#lib/server/cf-env.ts';
 import { getArtifact } from '#lib/server/artifacts.ts';
 import { renderMarkdown } from '#lib/server/markdown.ts';
-import { createArtifactShare, listShares, revokeShare } from '#lib/server/shares.ts';
+import {
+  createArtifactShare,
+  listShares,
+  refreshArtifactShare,
+  revokeShare
+} from '#lib/server/shares.ts';
 import type { Actions, PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async ({ params, url }) => {
@@ -83,12 +88,37 @@ export const actions: Actions = {
     const formData = await request.formData();
     const rawDays = String(formData.get('expires_in_days') ?? '').trim();
     const expiresInDays = rawDays ? Number(rawDays) : undefined;
+    const token = String(formData.get('custom_token') ?? '').trim() || undefined;
 
     try {
-      const share = await createArtifactShare(db, params.id, url.origin, { expiresInDays });
+      const share = await createArtifactShare(db, params.id, url.origin, {
+        expiresInDays,
+        token
+      });
       return { createdShare: share };
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Failed to create share snapshot.';
+      return fail(400, { shareError: message });
+    }
+  },
+
+  refreshShare: async ({ params, request, url }) => {
+    const db = getEnv().DB;
+    if (!db) {
+      return fail(500, { shareError: 'Missing Cloudflare D1 binding (DB).' });
+    }
+
+    const formData = await request.formData();
+    const token = String(formData.get('token') ?? '').trim();
+    if (!token) {
+      return fail(400, { shareError: 'Missing share token.' });
+    }
+
+    try {
+      const share = await refreshArtifactShare(db, params.id, token, url.origin);
+      return { refreshedShare: share };
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'Failed to update share snapshot.';
       return fail(400, { shareError: message });
     }
   },

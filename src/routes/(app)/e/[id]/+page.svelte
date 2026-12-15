@@ -9,13 +9,14 @@
     History,
     Pencil,
     Pin,
+    RefreshCw,
     Share2
   } from '@lucide/svelte';
   import { Popover, Select, mergeProps } from 'bits-ui';
   import ArticleLayout from '#lib/components/ArticleLayout.svelte';
   import LocalTime from '#lib/components/LocalTime.svelte';
   import Tooltip from '#lib/components/Tooltip.svelte';
-  import type { PageProps } from './$types';
+  import type { PageProps, SubmitFunction } from './$types';
 
   const EXPIRY_OPTIONS = [
     { value: 'never', label: 'No expiry' },
@@ -26,15 +27,68 @@
   let { data, form }: PageProps = $props();
 
   let shareOpen = $derived(
-    Boolean(form && ('createdShare' in form || 'revokedToken' in form || 'shareError' in form))
+    Boolean(
+      form &&
+        ('createdShare' in form ||
+          'refreshedShare' in form ||
+          'revokedToken' in form ||
+          'shareError' in form)
+    )
   );
   let expiresInDays = $state('never');
   let expiryLabel = $derived(
     EXPIRY_OPTIONS.find((opt) => opt.value === expiresInDays)?.label ?? 'No expiry'
   );
   let copiedToken = $state<string | null>(null);
+  let creatingShare = $state(false);
+  let justCreatedToken = $state<string | null>(null);
+  let justCreatedTimer: ReturnType<typeof setTimeout> | undefined;
+  let refreshingToken = $state<string | null>(null);
+  let justRefreshedToken = $state<string | null>(null);
+  let justRefreshedTimer: ReturnType<typeof setTimeout> | undefined;
   let copiedRaw = $state(false);
   let copyingRaw = $state(false);
+
+  const handleCreateShare: SubmitFunction = () => {
+    creatingShare = true;
+    return async ({ result, update }) => {
+      await update();
+      creatingShare = false;
+      if (result.type === 'success' && result.data && 'createdShare' in result.data) {
+        const created = result.data.createdShare as { token?: string; url?: string } | undefined;
+        if (created?.token && created?.url) {
+          justCreatedToken = created.token;
+          clearTimeout(justCreatedTimer);
+          justCreatedTimer = setTimeout(() => {
+            if (justCreatedToken === created.token) justCreatedToken = null;
+          }, 2400);
+          void copyShareUrl(created.token, created.url);
+        }
+      }
+    };
+  };
+
+  function handleRefreshShare(token: string): SubmitFunction {
+    return () => {
+      const startedAt = Date.now();
+      refreshingToken = token;
+      return async ({ result, update }) => {
+        await update();
+        const remaining = 350 - (Date.now() - startedAt);
+        if (remaining > 0) {
+          await new Promise((resolve) => setTimeout(resolve, remaining));
+        }
+        if (refreshingToken === token) refreshingToken = null;
+        if (result.type === 'success') {
+          justRefreshedToken = token;
+          clearTimeout(justRefreshedTimer);
+          justRefreshedTimer = setTimeout(() => {
+            if (justRefreshedToken === token) justRefreshedToken = null;
+          }, 2400);
+        }
+      };
+    };
+  }
 
   let rawMdPath = $derived(`/e/${encodeURIComponent(data.artifact.id)}.md`);
   let rawHtmlPath = $derived(`/e/${encodeURIComponent(data.artifact.id)}.html`);
@@ -162,15 +216,12 @@
                   <button
                     {...mergeProps(tooltipProps, popoverProps)}
                     type="button"
-                    class={['icon-action', shareOpen && 'active']}
+                    class={['icon-action', shareOpen && 'active', data.shares.length > 0 && 'shared']}
                     aria-label={data.shares.length > 0
                       ? `Share snapshot (${data.shares.length} active)`
                       : 'Share snapshot'}
                   >
                     <Share2 size={16} strokeWidth={1.85} aria-hidden="true" />
-                    {#if data.shares.length > 0}
-                      <span class="share-dot" aria-hidden="true"></span>
-                    {/if}
                   </button>
                 {/snippet}
               </Popover.Trigger>
@@ -186,46 +237,85 @@
               aria-label="Public snapshot shares"
             >
               <div class="share-panel-head">
-                <h2>Share a fixed snapshot</h2>
+                <h2>Share a snapshot</h2>
                 <p class="share-desc">
-                  Creates a public read-only link frozen at this version. Future edits won't appear
-                  in the snapshot.
+                  Frozen at capture time — future edits stay private until you click Update on an
+                  existing link.
                 </p>
               </div>
 
-              <form method="POST" action="?/createShare" class="share-create-form">
-                <input
-                  type="hidden"
-                  name="expires_in_days"
-                  value={expiresInDays === 'never' ? '' : expiresInDays}
-                />
-                <Select.Root type="single" bind:value={expiresInDays} items={EXPIRY_OPTIONS}>
-                  <Select.Trigger class="art-select-trigger" aria-label="Expiration">
-                    <span>{expiryLabel}</span>
-                    <ChevronDown size={13} strokeWidth={2} aria-hidden="true" />
-                  </Select.Trigger>
-                  <Select.Portal>
-                    <Select.Content sideOffset={4} class="art-select-content">
-                      <Select.Viewport>
-                        {#each EXPIRY_OPTIONS as option (option.value)}
-                          <Select.Item
-                            value={option.value}
-                            label={option.label}
-                            class="art-select-item"
-                          >
-                            {#snippet children({ selected })}
-                              <span>{option.label}</span>
-                              {#if selected}
-                                <Check size={13} strokeWidth={2.2} aria-hidden="true" />
-                              {/if}
-                            {/snippet}
-                          </Select.Item>
-                        {/each}
-                      </Select.Viewport>
-                    </Select.Content>
-                  </Select.Portal>
-                </Select.Root>
-                <button type="submit" class="share-create-btn">Create snapshot link</button>
+              <form
+                method="POST"
+                action="?/createShare"
+                use:enhance={handleCreateShare}
+                class="share-create-form"
+              >
+                <div class="share-custom-link-field">
+                  <label class="share-custom-link-wrap">
+                    <span class="share-link-prefix">/s/</span>
+                    <input
+                      type="text"
+                      name="custom_token"
+                      class="share-custom-link-input"
+                      placeholder="custom-link (optional)"
+                      autocomplete="off"
+                      autocapitalize="off"
+                      spellcheck="false"
+                      maxlength="64"
+                    />
+                  </label>
+                  <span class="share-custom-hint">
+                    Leave blank for a random private link. Custom links are easier to guess.
+                  </span>
+                </div>
+
+                <div class="share-create-row">
+                  <input
+                    type="hidden"
+                    name="expires_in_days"
+                    value={expiresInDays === 'never' ? '' : expiresInDays}
+                  />
+                  <Select.Root type="single" bind:value={expiresInDays} items={EXPIRY_OPTIONS}>
+                    <Select.Trigger class="art-select-trigger" aria-label="Expiration">
+                      <span>{expiryLabel}</span>
+                      <ChevronDown size={13} strokeWidth={2} aria-hidden="true" />
+                    </Select.Trigger>
+                    <Select.Portal>
+                      <Select.Content sideOffset={4} class="art-select-content">
+                        <Select.Viewport>
+                          {#each EXPIRY_OPTIONS as option (option.value)}
+                            <Select.Item
+                              value={option.value}
+                              label={option.label}
+                              class="art-select-item"
+                            >
+                              {#snippet children({ selected })}
+                                <span>{option.label}</span>
+                                {#if selected}
+                                  <Check size={13} strokeWidth={2.2} aria-hidden="true" />
+                                {/if}
+                              {/snippet}
+                            </Select.Item>
+                          {/each}
+                        </Select.Viewport>
+                      </Select.Content>
+                    </Select.Portal>
+                  </Select.Root>
+                  <button
+                    type="submit"
+                    class={['share-create-btn', justCreatedToken && 'created']}
+                    disabled={creatingShare}
+                  >
+                    {#if creatingShare}
+                      <span>Creating…</span>
+                    {:else if justCreatedToken}
+                      <Check size={14} strokeWidth={2.2} aria-hidden="true" />
+                      <span>Created &amp; copied</span>
+                    {:else}
+                      <span>Create snapshot link</span>
+                    {/if}
+                  </button>
+                </div>
               </form>
 
               {#if form && 'shareError' in form && form.shareError}
@@ -235,7 +325,7 @@
               {#if data.shares.length > 0}
                 <ul class="share-list">
                   {#each data.shares as share (share.token)}
-                    <li class="share-item">
+                    <li class={['share-item', justCreatedToken === share.token && 'share-item-new']}>
                       <div class="share-item-info">
                         <a
                           href={share.path}
@@ -252,6 +342,9 @@
                             ({share.views.last_7d} in 7d)
                           {/if}
                           · <LocalTime iso={share.created_at} prefix="Captured " />
+                          {#if data.artifact.updated_at > share.created_at}
+                            <span class="share-stale-badge">Outdated</span>
+                          {/if}
                           {#if share.expires_at}
                             · <LocalTime iso={share.expires_at} prefix="Expires " />
                           {/if}
@@ -271,7 +364,39 @@
                             <span>Copy</span>
                           {/if}
                         </button>
-                        <form method="POST" action="?/revokeShare">
+                        <form
+                          method="POST"
+                          action="?/refreshShare"
+                          use:enhance={handleRefreshShare(share.token)}
+                        >
+                          <input type="hidden" name="token" value={share.token} />
+                          <button
+                            type="submit"
+                            disabled={refreshingToken === share.token}
+                            class={[
+                              'share-btn',
+                              justRefreshedToken === share.token
+                                ? 'share-btn-updated'
+                                : data.artifact.updated_at > share.created_at &&
+                                  'share-update-highlight'
+                            ]}
+                            title="Update this link with the latest version of this artifact"
+                          >
+                            {#if refreshingToken === share.token}
+                              <span class="share-spin" aria-hidden="true">
+                                <RefreshCw size={12} strokeWidth={2} />
+                              </span>
+                              <span>Updating…</span>
+                            {:else if justRefreshedToken === share.token}
+                              <Check size={13} strokeWidth={2.2} aria-hidden="true" />
+                              <span>Updated</span>
+                            {:else}
+                              <RefreshCw size={12} strokeWidth={2} aria-hidden="true" />
+                              <span>Update</span>
+                            {/if}
+                          </button>
+                        </form>
+                        <form method="POST" action="?/revokeShare" use:enhance>
                           <input type="hidden" name="token" value={share.token} />
                           <button type="submit" class="share-revoke-btn">Revoke</button>
                         </form>
@@ -348,7 +473,8 @@
     margin: 0;
   }
 
-  .icon-action.pinned {
+  .icon-action.pinned,
+  .icon-action.shared {
     color: var(--link);
   }
 
@@ -414,16 +540,6 @@
     cursor: wait;
   }
 
-  .share-dot {
-    position: absolute;
-    top: 0.35rem;
-    right: 0.35rem;
-    width: 0.38rem;
-    height: 0.38rem;
-    border-radius: 9999px;
-    background: var(--link);
-  }
-
   :global(.art-share-popover) {
     z-index: 50;
     width: min(440px, calc(100vw - 2rem));
@@ -455,8 +571,9 @@
 
   .share-create-form {
     display: flex;
-    align-items: center;
-    gap: 0.5rem;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.65rem;
   }
 
   :global(.art-select-trigger) {
@@ -512,6 +629,10 @@
   }
 
   .share-create-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.35rem;
     padding: 0.4rem 0.85rem;
     border: 1px solid transparent;
     border-radius: 9999px;
@@ -522,10 +643,132 @@
     font-weight: 500;
     cursor: pointer;
     white-space: nowrap;
+    transition:
+      opacity 120ms ease,
+      background-color 150ms ease,
+      color 150ms ease,
+      border-color 150ms ease;
   }
 
-  .share-create-btn:hover {
+  .share-create-btn:hover:not(:disabled) {
     opacity: 0.9;
+  }
+
+  .share-create-btn:disabled {
+    opacity: 0.6;
+    cursor: wait;
+  }
+
+  .share-create-btn.created {
+    background: color-mix(in srgb, var(--copy-success) 16%, var(--bg));
+    color: var(--copy-success);
+    border-color: var(--copy-success-border);
+  }
+
+  .share-custom-link-field {
+    display: flex;
+    flex-direction: column;
+    gap: 0.28rem;
+    width: 100%;
+  }
+
+  .share-custom-link-wrap {
+    display: flex;
+    align-items: center;
+    border: 1px solid var(--border);
+    border-radius: 0.5rem;
+    background: var(--surface-subtle);
+    overflow: hidden;
+    transition: border-color 120ms ease;
+  }
+
+  .share-custom-link-wrap:focus-within {
+    border-color: var(--border-quote);
+  }
+
+  .share-link-prefix {
+    padding: 0.38rem 0.15rem 0.38rem 0.65rem;
+    font-family:
+      'JetBrains Mono Variable', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 0.78rem;
+    color: var(--text-muted);
+    user-select: none;
+  }
+
+  .share-custom-link-input {
+    flex: 1;
+    min-width: 0;
+    padding: 0.38rem 0.65rem 0.38rem 0.1rem;
+    border: 0;
+    background: transparent;
+    color: var(--text);
+    font-family:
+      'JetBrains Mono Variable', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 0.78rem;
+    outline: none;
+  }
+
+  .share-custom-link-input::placeholder {
+    color: var(--text-muted);
+    opacity: 0.7;
+  }
+
+  .share-custom-hint {
+    font-size: 0.72rem;
+    color: var(--text-muted);
+  }
+
+  .share-create-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    width: 100%;
+  }
+
+  .share-stale-badge {
+    display: inline-flex;
+    align-items: center;
+    margin-left: 0.3rem;
+    padding: 0.05rem 0.4rem;
+    border-radius: 9999px;
+    border: 1px solid color-mix(in srgb, #eab308 40%, var(--border));
+    background: color-mix(in srgb, #eab308 12%, transparent);
+    color: #eab308;
+    font-size: 0.68rem;
+    font-weight: 500;
+    vertical-align: middle;
+  }
+
+  .share-update-highlight {
+    color: var(--text);
+    border-color: var(--border-quote);
+  }
+
+  .share-btn-updated {
+    background: color-mix(in srgb, var(--copy-success) 16%, var(--bg));
+    color: var(--copy-success);
+    border-color: var(--copy-success-border);
+  }
+
+  .share-btn:disabled {
+    opacity: 0.6;
+    cursor: wait;
+  }
+
+  .share-spin {
+    display: inline-flex;
+    align-items: center;
+    animation: share-spin 0.7s linear infinite;
+  }
+
+  @keyframes share-spin {
+    from {
+      transform: rotate(0deg);
+    }
+    to {
+      transform: rotate(360deg);
+    }
   }
 
   .share-error {
@@ -549,6 +792,18 @@
     align-items: center;
     justify-content: space-between;
     gap: 0.75rem;
+    padding: 0.45rem 0.55rem;
+    margin: 0 -0.55rem;
+    border-radius: 0.5rem;
+    border: 1px solid transparent;
+    transition:
+      background-color 250ms ease,
+      border-color 250ms ease;
+  }
+
+  .share-item-new {
+    background: color-mix(in srgb, var(--link) 10%, var(--surface-subtle));
+    border-color: color-mix(in srgb, var(--link) 38%, var(--border));
   }
 
   .share-item-info {
