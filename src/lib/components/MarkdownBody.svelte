@@ -22,6 +22,15 @@
   let ty = $state(0);
   let dragging = $state(false);
   let dragStart = { x: 0, y: 0, tx: 0, ty: 0 };
+  let pinchStart: {
+    dist: number;
+    mx: number;
+    my: number;
+    scale: number;
+    tx: number;
+    ty: number;
+  } | null = null;
+  let activePointers: Array<{ id: number; x: number; y: number }> = [];
   let copiedSource = $state(false);
   let copyTimer: ReturnType<typeof setTimeout> | undefined;
 
@@ -35,6 +44,20 @@
     scale = 1;
     tx = 0;
     ty = 0;
+    dragging = false;
+    pinchStart = null;
+    activePointers = [];
+  }
+
+  function getPinchMetrics() {
+    const [p1, p2] = activePointers;
+    const dx = p2.x - p1.x;
+    const dy = p2.y - p1.y;
+    return {
+      dist: Math.hypot(dx, dy),
+      mx: (p1.x + p2.x) / 2,
+      my: (p1.y + p2.y) / 2
+    };
   }
 
   function openLightbox(item: LightboxItem) {
@@ -66,26 +89,86 @@
   }
 
   function handlePointerDown(event: PointerEvent) {
-    if (event.button !== 0) return;
+    if (event.pointerType === 'mouse' && event.button !== 0) return;
     if ((event.target as HTMLElement | null)?.closest('button')) return;
-    dragging = true;
-    dragStart = { x: event.clientX, y: event.clientY, tx, ty };
-    (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
+
+    const existing = activePointers.find((p) => p.id === event.pointerId);
+    if (existing) {
+      existing.x = event.clientX;
+      existing.y = event.clientY;
+    } else {
+      activePointers.push({ id: event.pointerId, x: event.clientX, y: event.clientY });
+    }
+
+    try {
+      (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
+    } catch {
+      // Ignore pointer capture errors on synthetic or unsupported events
+    }
+
+    if (activePointers.length === 1) {
+      dragging = true;
+      pinchStart = null;
+      dragStart = { x: event.clientX, y: event.clientY, tx, ty };
+    } else if (activePointers.length === 2) {
+      dragging = true;
+      const { dist, mx, my } = getPinchMetrics();
+      pinchStart = { dist: Math.max(dist, 1), mx, my, scale, tx, ty };
+    }
   }
 
   function handlePointerMove(event: PointerEvent) {
-    if (!dragging) return;
-    tx = dragStart.tx + (event.clientX - dragStart.x);
-    ty = dragStart.ty + (event.clientY - dragStart.y);
+    const pointer = activePointers.find((p) => p.id === event.pointerId);
+    if (!pointer) return;
+    pointer.x = event.clientX;
+    pointer.y = event.clientY;
+
+    if (activePointers.length >= 2 && pinchStart) {
+      const { dist, mx, my } = getPinchMetrics();
+      const nextScale = clampScale(pinchStart.scale * (dist / pinchStart.dist));
+      const rect = (event.currentTarget as HTMLElement).getBoundingClientRect();
+      const centerX = rect.left + rect.width / 2;
+      const centerY = rect.top + rect.height / 2;
+      const startCx = pinchStart.mx - centerX;
+      const startCy = pinchStart.my - centerY;
+      const curCx = mx - centerX;
+      const curCy = my - centerY;
+      const ratio = nextScale / pinchStart.scale;
+
+      scale = nextScale;
+      tx = curCx - (startCx - pinchStart.tx) * ratio;
+      ty = curCy - (startCy - pinchStart.ty) * ratio;
+      return;
+    }
+
+    if (activePointers.length === 1 && dragging) {
+      tx = dragStart.tx + (event.clientX - dragStart.x);
+      ty = dragStart.ty + (event.clientY - dragStart.y);
+    }
   }
 
   function handlePointerUp(event: PointerEvent) {
-    if (!dragging) return;
-    dragging = false;
+    const idx = activePointers.findIndex((p) => p.id === event.pointerId);
+    if (idx === -1) return;
+    activePointers.splice(idx, 1);
+
     try {
       (event.currentTarget as HTMLElement).releasePointerCapture(event.pointerId);
     } catch {
       // Ignore if pointer capture was already released
+    }
+
+    if (activePointers.length === 1) {
+      const [remaining] = activePointers;
+      pinchStart = null;
+      dragging = true;
+      dragStart = { x: remaining.x, y: remaining.y, tx, ty };
+    } else if (activePointers.length === 2) {
+      const { dist, mx, my } = getPinchMetrics();
+      pinchStart = { dist: Math.max(dist, 1), mx, my, scale, tx, ty };
+    } else {
+      dragging = false;
+      pinchStart = null;
     }
   }
 
@@ -279,6 +362,7 @@
         onpointermove={handlePointerMove}
         onpointerup={handlePointerUp}
         onpointercancel={handlePointerUp}
+        onlostpointercapture={handlePointerUp}
         ondblclick={handleDoubleClick}
       >
         <div
