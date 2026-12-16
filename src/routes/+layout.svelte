@@ -25,7 +25,7 @@
   import '@fontsource-variable/ibm-plex-sans/index.css';
   import '@fontsource-variable/jetbrains-mono/index.css';
   import '#lib/styles/theme.css';
-  import { SlidersHorizontal } from '@lucide/svelte';
+  import { Palette } from '@lucide/svelte';
   import { Tooltip as BitsTooltip } from 'bits-ui';
   import { onMount, type Component } from 'svelte';
   import ThemeToggle from '#lib/components/ThemeToggle.svelte';
@@ -125,7 +125,7 @@
             aria-label="Open appearance"
             onclick={openSettingsDialog}
           >
-            <SlidersHorizontal size={14} strokeWidth={2} aria-hidden="true" />
+            <Palette size={14} strokeWidth={2} aria-hidden="true" />
           </button>
         {/snippet}
       </Tooltip>

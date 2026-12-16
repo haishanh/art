@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { BookOpen, Check, ChevronsUpDown, Palette, SlidersHorizontal, X } from '@lucide/svelte';
+  import { BookOpen, Check, ChevronsUpDown, Palette, X } from '@lucide/svelte';
   import { Dialog, RadioGroup, Select, Tabs, mergeProps } from 'bits-ui';
   import type { ThemePreferences } from '#lib/theme.svelte.ts';
   import {
@@ -115,7 +115,7 @@
         {#snippet child({ props: dialogProps })}
           {@const mergedProps = mergeProps(tooltipProps, dialogProps)}
           <button {...mergedProps} type="button" class="floating-btn" aria-label="Open appearance">
-            <SlidersHorizontal size={14} strokeWidth={2} aria-hidden="true" />
+            <Palette size={14} strokeWidth={2} aria-hidden="true" />
           </button>
         {/snippet}
       </Dialog.Trigger>
