@@ -129,14 +129,12 @@
   <title>{data.artifact.title}</title>
 </svelte:head>
 
-<ArticleLayout toc={data.toc} html={data.html} htmlArtifact={data.htmlArtifact}>
-  {#snippet header()}
-    <div class="header-nav">
-      <a href="/" class="back-link">
-        <ArrowLeft size={14} strokeWidth={2} aria-hidden="true" />
-        <span>Artifacts</span>
-      </a>
-      <div class="header-actions">
+<header class="page-header">
+  <a href="/" class="back-link">
+    <ArrowLeft size={14} strokeWidth={2} aria-hidden="true" />
+    <span>Artifacts</span>
+  </a>
+  <div class="header-actions">
         <form method="POST" action="?/togglePin" use:enhance class="pin-form">
           <Tooltip label={data.artifact.pinned ? 'Unpin artifact' : 'Pin artifact'}>
             {#snippet trigger({ props })}
@@ -435,8 +433,10 @@
           {/snippet}
         </Tooltip>
       </div>
-    </div>
+</header>
 
+<ArticleLayout toc={data.toc} html={data.html} htmlArtifact={data.htmlArtifact}>
+  {#snippet header()}
     <h1>{data.artifact.title}</h1>
     <div class="artifact-meta">
       <LocalTime iso={data.artifact.updated_at} prefix="Updated " />
@@ -454,12 +454,29 @@
 </ArticleLayout>
 
 <style>
-  .header-nav {
+  .page-header {
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 1rem;
-    margin-bottom: 0.85rem;
+    padding: 1.15rem 2rem;
+    font-family: 'IBM Plex Sans Variable', system-ui, sans-serif;
+  }
+
+  .page-header + :global(.artifact-layout) {
+    padding-top: 1.25rem;
+  }
+
+  @media (max-width: 640px) {
+    .page-header {
+      padding: 0.9rem 1.25rem;
+    }
+  }
+
+  @media print {
+    .page-header {
+      display: none;
+    }
   }
 
   .header-actions {

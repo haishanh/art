@@ -40,83 +40,101 @@
   <meta name="robots" content="noindex, nofollow" />
 </svelte:head>
 
+<header class="page-header">
+  <div class="snapshot-meta">
+    <span class="snapshot-badge">Shared snapshot</span>
+    <LocalTime iso={data.share.created_at} prefix="Captured " />
+  </div>
+
+  <div class="snapshot-actions">
+    {#if data.share.kind === 'markdown'}
+      <Tooltip label={copiedRaw ? 'Copied!' : 'Copy .md'}>
+        {#snippet trigger({ props })}
+          <button
+            {...props}
+            type="button"
+            class={['icon-action', copiedRaw && 'copied']}
+            onclick={copyRawMarkdown}
+            disabled={copyingRaw}
+            aria-label={copiedRaw ? 'Copied markdown' : 'Copy markdown'}
+          >
+            {#if copiedRaw}
+              <Check size={15} strokeWidth={2.1} aria-hidden="true" />
+            {:else}
+              <Copy size={15} strokeWidth={1.85} aria-hidden="true" />
+            {/if}
+          </button>
+        {/snippet}
+      </Tooltip>
+
+      <Tooltip label="Download .md">
+        {#snippet trigger({ props })}
+          <a
+            {...props}
+            href={`${rawMdUrl}?download=1`}
+            download
+            data-sveltekit-reload
+            data-sveltekit-preload-data="off"
+            class="icon-action"
+            aria-label="Download markdown"
+          >
+            <Download size={15} strokeWidth={1.85} aria-hidden="true" />
+          </a>
+        {/snippet}
+      </Tooltip>
+    {:else}
+      <Tooltip label="Download .html">
+        {#snippet trigger({ props })}
+          <a
+            {...props}
+            href={`${rawHtmlUrl}?download=1`}
+            download
+            data-sveltekit-reload
+            data-sveltekit-preload-data="off"
+            class="icon-action"
+            aria-label="Download HTML"
+          >
+            <Download size={15} strokeWidth={1.85} aria-hidden="true" />
+          </a>
+        {/snippet}
+      </Tooltip>
+    {/if}
+  </div>
+</header>
+
 <ArticleLayout toc={data.toc} html={data.html} htmlArtifact={data.htmlArtifact}>
   {#snippet header()}
-    <div class="snapshot-bar">
-      <div class="snapshot-meta">
-        <span class="snapshot-badge">Shared snapshot</span>
-        <LocalTime iso={data.share.created_at} prefix="Captured " />
-      </div>
-
-      <div class="snapshot-actions">
-        {#if data.share.kind === 'markdown'}
-          <Tooltip label={copiedRaw ? 'Copied!' : 'Copy .md'}>
-            {#snippet trigger({ props })}
-              <button
-                {...props}
-                type="button"
-                class={['icon-action', copiedRaw && 'copied']}
-                onclick={copyRawMarkdown}
-                disabled={copyingRaw}
-                aria-label={copiedRaw ? 'Copied markdown' : 'Copy markdown'}
-              >
-                {#if copiedRaw}
-                  <Check size={15} strokeWidth={2.1} aria-hidden="true" />
-                {:else}
-                  <Copy size={15} strokeWidth={1.85} aria-hidden="true" />
-                {/if}
-              </button>
-            {/snippet}
-          </Tooltip>
-
-          <Tooltip label="Download .md">
-            {#snippet trigger({ props })}
-              <a
-                {...props}
-                href={`${rawMdUrl}?download=1`}
-                download
-                data-sveltekit-reload
-                data-sveltekit-preload-data="off"
-                class="icon-action"
-                aria-label="Download markdown"
-              >
-                <Download size={15} strokeWidth={1.85} aria-hidden="true" />
-              </a>
-            {/snippet}
-          </Tooltip>
-        {:else}
-          <Tooltip label="Download .html">
-            {#snippet trigger({ props })}
-              <a
-                {...props}
-                href={`${rawHtmlUrl}?download=1`}
-                download
-                data-sveltekit-reload
-                data-sveltekit-preload-data="off"
-                class="icon-action"
-                aria-label="Download HTML"
-              >
-                <Download size={15} strokeWidth={1.85} aria-hidden="true" />
-              </a>
-            {/snippet}
-          </Tooltip>
-        {/if}
-      </div>
-    </div>
     <h1>{data.share.title}</h1>
   {/snippet}
 </ArticleLayout>
 
 <style>
-  .snapshot-bar {
+  .page-header {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
     gap: 0.65rem;
-    margin-bottom: 0.75rem;
+    padding: 1.15rem 2rem;
+    font-family: 'IBM Plex Sans Variable', system-ui, sans-serif;
     font-size: 0.8rem;
     color: var(--text-muted);
+  }
+
+  .page-header + :global(.artifact-layout) {
+    padding-top: 1.25rem;
+  }
+
+  @media (max-width: 640px) {
+    .page-header {
+      padding: 0.9rem 1.25rem;
+    }
+  }
+
+  @media print {
+    .page-header {
+      display: none;
+    }
   }
 
   .snapshot-meta {
