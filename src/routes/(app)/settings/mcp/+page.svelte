@@ -151,6 +151,9 @@
               {/if}
               <code class="id-chip">{token.token_hash.slice(0, 8)}</code>
             </div>
+            {#if token.client_id !== token.client_name}
+              <code class="client-id-line" title={token.client_id}>{token.client_id}</code>
+            {/if}
             <div class="item-meta">
               <LocalTime iso={token.created_at} prefix="Issued " />
               <span>·</span>
@@ -312,6 +315,12 @@
   .client-name-link:focus-visible {
     color: var(--link);
     text-decoration: underline;
+  }
+
+  .client-id-line {
+    font-size: 0.76rem;
+    color: var(--text-muted);
+    word-break: break-all;
   }
 
   .scopes {
