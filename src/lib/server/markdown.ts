@@ -305,6 +305,7 @@ const markdownProcessor = unified()
 export const RENDER_VERSION = 'v2-client-shiki-pele';
 
 const MEMORY_CACHE_LIMIT = 64;
+const D1_CACHE_MAX_ROWS = 500;
 const memoryCache = new Map<string, RenderedMarkdown>();
 const textEncoder = new TextEncoder();
 
@@ -370,11 +371,22 @@ export async function renderMarkdownCached(
   setMemoryCache(cacheKey, rendered);
 
   const persistPromise = db
-    .prepare(
-      'INSERT OR REPLACE INTO render_cache (cache_key, html, toc, created_at) VALUES (?, ?, ?, ?)'
-    )
-    .bind(cacheKey, rendered.html, JSON.stringify(rendered.toc), new Date().toISOString())
-    .run()
+    .batch([
+      db
+        .prepare(
+          'INSERT OR REPLACE INTO render_cache (cache_key, html, toc, created_at) VALUES (?, ?, ?, ?)'
+        )
+        .bind(cacheKey, rendered.html, JSON.stringify(rendered.toc), new Date().toISOString()),
+      db
+        .prepare(
+          `DELETE FROM render_cache
+           WHERE cache_key NOT LIKE ?
+              OR cache_key NOT IN (
+                SELECT cache_key FROM render_cache ORDER BY created_at DESC LIMIT ?
+              )`
+        )
+        .bind(`${RENDER_VERSION}:%`, D1_CACHE_MAX_ROWS)
+    ])
     .catch(() => {});
 
   if (waitUntil) {

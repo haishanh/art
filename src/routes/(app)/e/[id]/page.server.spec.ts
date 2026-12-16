@@ -15,6 +15,14 @@ describe('/e/[id] page server load', () => {
     const env = createTestEnv();
     mockEnv.DB = env.db;
 
+    // Seed an old-version cache row to verify background pruning sweeps it on cache miss
+    await env.db
+      .prepare(
+        'INSERT INTO render_cache (cache_key, html, toc, created_at) VALUES (?, ?, ?, ?)'
+      )
+      .bind('v1-old:deadbeef', '<p>stale</p>', '[]', '2025-01-01T00:00:00.000Z')
+      .run();
+
     await createArtifact(env.db, {
       id: 'hello-doc',
       title: 'Hello Doc',
@@ -97,12 +105,13 @@ describe('/e/[id] page server load', () => {
     expect(result.html).not.toContain('<script>');
     expect(result.html).not.toContain('javascript:');
 
-    // Verify rendered HTML + TOC were persisted to the D1 render_cache table
-    const cachedRow = await env.db
-      .prepare('SELECT html, toc FROM render_cache')
-      .first<{ html: string; toc: string }>();
-    expect(cachedRow?.html).toBe(result.html);
-    expect(JSON.parse(cachedRow?.toc ?? '[]')).toEqual(result.toc);
+    // Verify rendered HTML + TOC were persisted and old-version cache rows were pruned
+    const cachedRows = await env.db
+      .prepare('SELECT cache_key, html, toc FROM render_cache')
+      .all<{ cache_key: string; html: string; toc: string }>();
+    expect(cachedRows.results).toHaveLength(1);
+    expect(cachedRows.results[0]?.html).toBe(result.html);
+    expect(JSON.parse(cachedRows.results[0]?.toc ?? '[]')).toEqual(result.toc);
   });
 
   it('throws 404 when artifact is not found', async () => {
