@@ -278,4 +278,37 @@ describe('artifact public snapshot shares', () => {
       refreshArtifactShare(env.db, 'living-doc', share.token, 'https://art.example')
     ).rejects.toThrow('not found');
   });
+
+  it('stores and preserves an owner-only private note without exposing it on getActiveShare', async () => {
+    const { db } = createTestEnv();
+    await createArtifact(db, {
+      id: 'noted-doc',
+      title: 'Noted Doc',
+      content: 'v1'
+    });
+
+    const created = await createArtifactShare(db, 'noted-doc', 'https://art.example', {
+      token: 'noted-link',
+      note: '  Shared in Discord #svelte  '
+    });
+    expect(created.note).toBe('Shared in Discord #svelte');
+
+    const listed = await listShares(db, 'https://art.example', { artifactId: 'noted-doc' });
+    expect(listed[0]?.note).toBe('Shared in Discord #svelte');
+
+    // Public snapshot lookup does not query or expose the private note
+    const publicShare = await getActiveShare(db, 'noted-link', 'https://art.example');
+    expect(publicShare).not.toBeNull();
+    expect(publicShare?.note).toBeNull();
+
+    // Refreshing the snapshot preserves the private note
+    await updateArtifact(db, 'noted-doc', { content: 'v2' });
+    const refreshed = await refreshArtifactShare(
+      db,
+      'noted-doc',
+      'noted-link',
+      'https://art.example'
+    );
+    expect(refreshed.note).toBe('Shared in Discord #svelte');
+  });
 });

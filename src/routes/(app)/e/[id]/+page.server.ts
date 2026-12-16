@@ -100,11 +100,13 @@ export const actions: Actions = {
     const rawDays = String(formData.get('expires_in_days') ?? '').trim();
     const expiresInDays = rawDays ? Number(rawDays) : undefined;
     const token = String(formData.get('custom_token') ?? '').trim() || undefined;
+    const note = String(formData.get('note') ?? '').trim() || undefined;
 
     try {
       const share = await createArtifactShare(db, params.id, url.origin, {
         expiresInDays,
-        token
+        token,
+        note
       });
       return { createdShare: share };
     } catch (err) {

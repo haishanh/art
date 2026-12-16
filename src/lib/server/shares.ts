@@ -13,6 +13,7 @@ interface ShareRow {
   created_at: string;
   expires_at: string | null;
   revoked_at: string | null;
+  note?: string | null;
 }
 
 export interface ShareViewStats {
@@ -39,6 +40,7 @@ export interface ShareSummary {
   image_keys: string[];
   created_at: string;
   expires_at: string | null;
+  note: string | null;
   views: ShareViewStats;
 }
 
@@ -137,6 +139,7 @@ function toShareSummary(row: ShareRowWithViews, origin: string): ShareSummary {
     image_keys: parseJsonStringArray(row.image_keys),
     created_at: row.created_at,
     expires_at: row.expires_at,
+    note: row.note ?? null,
     views: {
       total: Number(row.views_total ?? 0),
       last_7d: Number(row.views_7d ?? 0),
@@ -152,7 +155,7 @@ export async function createArtifactShare(
   db: D1Database,
   artifactId: string,
   origin: string,
-  options: { expiresInDays?: number; token?: string } = {}
+  options: { expiresInDays?: number; token?: string; note?: string } = {}
 ): Promise<ShareSummary> {
   const artifact = await getArtifact(db, artifactId);
   if (!artifact) {
@@ -193,11 +196,14 @@ export async function createArtifactShare(
     ).toISOString();
   }
 
+  const trimmedNote = options.note?.trim();
+  const note = trimmedNote ? trimmedNote.slice(0, 280) : null;
+
   await db
     .prepare(
       `INSERT INTO artifact_shares
-        (token, artifact_id, title, content, kind, tags, image_keys, created_at, expires_at, revoked_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, NULL)`
+        (token, artifact_id, title, content, kind, tags, image_keys, created_at, expires_at, revoked_at, note)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?)`
     )
     .bind(
       token,
@@ -208,7 +214,8 @@ export async function createArtifactShare(
       JSON.stringify(artifact.tags),
       JSON.stringify(imageKeys),
       created_at,
-      expires_at
+      expires_at,
+      note
     )
     .run();
 
@@ -223,6 +230,7 @@ export async function createArtifactShare(
     image_keys: imageKeys,
     created_at,
     expires_at,
+    note,
     views: { ...ZERO_VIEWS }
   };
 }
@@ -305,7 +313,7 @@ export function prepareListShares(
   const since7d = utcDayDaysAgo(nowDate, 6);
   const since30d = utcDayDaysAgo(nowDate, 29);
 
-  const selectCols = `s.token, s.artifact_id, s.title, s.tags, s.image_keys, s.created_at, s.expires_at, s.revoked_at,
+  const selectCols = `s.token, s.artifact_id, s.title, s.tags, s.image_keys, s.created_at, s.expires_at, s.revoked_at, s.note,
     COALESCE(v.views_total, 0) AS views_total,
     COALESCE(v.views_7d, 0) AS views_7d,
     COALESCE(v.views_30d, 0) AS views_30d,

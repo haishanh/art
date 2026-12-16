@@ -670,14 +670,22 @@ export function createMcpServer({ db, images, origin }: McpServerContext): McpSe
           .number()
           .positive()
           .optional()
-          .describe('Optional number of days until the share link expires')
+          .describe('Optional number of days until the share link expires'),
+        note: z
+          .string()
+          .max(280)
+          .optional()
+          .describe(
+            'Optional private owner-only note describing why/where this link is shared (never shown publicly)'
+          )
       }
     },
-    async ({ artifact_id, token, expires_in_days }) => {
+    async ({ artifact_id, token, expires_in_days, note }) => {
       try {
         const share = await createArtifactShare(db, artifact_id, origin, {
           expiresInDays: expires_in_days,
-          token
+          token,
+          note
         });
         return jsonResult(share);
       } catch (err) {

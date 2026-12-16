@@ -61,6 +61,9 @@
               {isLikelyCustomToken(share.token) ? share.path : `/s/${share.token.slice(0, 8)}…`}
             </code>
           </div>
+          {#if share.note}
+            <p class="share-note">{share.note}</p>
+          {/if}
           <div class="item-meta">
             <span>
               {share.views.total}
@@ -190,5 +193,13 @@
   .source-link:focus-visible {
     color: var(--link);
     text-decoration: underline;
+  }
+
+  .share-note {
+    margin: 0;
+    font-size: 0.82rem;
+    color: var(--text);
+    opacity: 0.85;
+    line-height: 1.4;
   }
 </style>

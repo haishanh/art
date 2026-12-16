@@ -248,6 +248,15 @@
                 use:enhance={handleCreateShare}
                 class="share-create-form"
               >
+                <input
+                  type="text"
+                  name="note"
+                  class="share-note-input"
+                  placeholder="Private note (optional, e.g. Shared in Discord)"
+                  maxlength="280"
+                  aria-label="Private note"
+                />
+
                 <div class="share-custom-link-field">
                   <label class="share-custom-link-wrap">
                     <span class="share-link-prefix">/s/</span>
@@ -333,6 +342,9 @@
                         >
                           {share.url}
                         </a>
+                        {#if share.note}
+                          <span class="share-note">{share.note}</span>
+                        {/if}
                         <span class="share-meta">
                           {share.views.total}
                           {share.views.total === 1 ? 'view' : 'views'}
@@ -341,7 +353,12 @@
                           {/if}
                           · <LocalTime iso={share.created_at} prefix="Captured " />
                           {#if data.artifact.updated_at > share.created_at}
-                            <span class="share-stale-badge">Outdated</span>
+                            <span
+                              class="share-stale-badge"
+                              title="Artifact was edited after this snapshot was captured"
+                            >
+                              Old version
+                            </span>
                           {/if}
                           {#if share.expires_at}
                             · <LocalTime iso={share.expires_at} prefix="Expires " />
@@ -685,8 +702,38 @@
   .share-custom-link-field {
     display: flex;
     flex-direction: column;
-    gap: 0.28rem;
+    gap: 0.22rem;
     width: 100%;
+  }
+
+  .share-note-input {
+    width: 100%;
+    box-sizing: border-box;
+    padding: 0.38rem 0.65rem;
+    border: 1px solid var(--border);
+    border-radius: 0.5rem;
+    background: var(--surface-subtle);
+    color: var(--text);
+    font: inherit;
+    font-size: 0.8rem;
+    outline: none;
+    transition: border-color 120ms ease;
+  }
+
+  .share-note-input:focus {
+    border-color: var(--border-quote);
+  }
+
+  .share-note-input::placeholder {
+    color: var(--text-muted);
+    opacity: 0.7;
+  }
+
+  .share-note {
+    font-size: 0.78rem;
+    color: var(--text);
+    opacity: 0.85;
+    line-height: 1.35;
   }
 
   .share-custom-link-wrap {
