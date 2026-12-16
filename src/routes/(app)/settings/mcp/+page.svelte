@@ -24,6 +24,12 @@
   let copiedKey = $state<string | null>(null);
   let copyTimer: ReturnType<typeof setTimeout> | undefined;
   let snippetOpen = $state(false);
+  let failedLogos = $state<Record<string, boolean>>({});
+
+  function clientInitial(name: string): string {
+    const trimmed = name.trim();
+    return (trimmed[0] ?? 'M').toUpperCase();
+  }
 
   async function copyText(key: string, text: string) {
     try {
@@ -110,23 +116,54 @@
   <ul class="item-list">
     {#each data.tokens as token (token.token_hash)}
       <li class="item">
-        <div class="item-info">
-          <div class="item-title">
-            <span>{token.client_name}</span>
-            <code class="id-chip">{token.token_hash.slice(0, 8)}</code>
-          </div>
-          <div class="item-meta">
-            <LocalTime iso={token.created_at} prefix="Issued " />
-            <span>·</span>
-            <LocalTime iso={token.refresh_expires_at ?? token.expires_at} prefix="Expires " />
-          </div>
-          {#if token.scope}
-            <div class="scopes">
-              {#each token.scope.split(/\s+/).filter(Boolean) as scope (scope)}
-                <span class="scope">{scope}</span>
-              {/each}
-            </div>
+        <div class="client-row">
+          {#if token.logo_uri && !failedLogos[token.token_hash]}
+            <img
+              src={token.logo_uri}
+              alt=""
+              class="client-logo"
+              width="34"
+              height="34"
+              referrerpolicy="no-referrer"
+              onerror={() => {
+                failedLogos[token.token_hash] = true;
+              }}
+            />
+          {:else}
+            <span class="client-avatar" aria-hidden="true">
+              {clientInitial(token.client_name)}
+            </span>
           {/if}
+
+          <div class="item-info">
+            <div class="item-title">
+              {#if token.client_uri}
+                <a
+                  href={token.client_uri}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="client-name-link"
+                >
+                  {token.client_name}
+                </a>
+              {:else}
+                <span>{token.client_name}</span>
+              {/if}
+              <code class="id-chip">{token.token_hash.slice(0, 8)}</code>
+            </div>
+            <div class="item-meta">
+              <LocalTime iso={token.created_at} prefix="Issued " />
+              <span>·</span>
+              <LocalTime iso={token.refresh_expires_at ?? token.expires_at} prefix="Expires " />
+            </div>
+            {#if token.scope}
+              <div class="scopes">
+                {#each token.scope.split(/\s+/).filter(Boolean) as scope (scope)}
+                  <span class="scope">{scope}</span>
+                {/each}
+              </div>
+            {/if}
+          </div>
         </div>
         <ConfirmDialog
           title="Revoke MCP client?"
@@ -231,6 +268,50 @@
     position: absolute;
     top: 0.5rem;
     right: 0.5rem;
+  }
+
+  .client-row {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.75rem;
+    min-width: 0;
+  }
+
+  .client-logo,
+  .client-avatar {
+    width: 34px;
+    height: 34px;
+    border-radius: 0.5rem;
+    border: 1px solid var(--border);
+    background: var(--surface-subtle);
+    flex-shrink: 0;
+    margin-top: 0.1rem;
+  }
+
+  .client-logo {
+    object-fit: contain;
+    padding: 0.2rem;
+    box-sizing: border-box;
+  }
+
+  .client-avatar {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: var(--text-muted);
+  }
+
+  .client-name-link {
+    color: var(--text);
+    text-decoration: none;
+  }
+
+  .client-name-link:hover,
+  .client-name-link:focus-visible {
+    color: var(--link);
+    text-decoration: underline;
   }
 
   .scopes {

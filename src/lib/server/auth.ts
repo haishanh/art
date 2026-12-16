@@ -53,6 +53,8 @@ export interface ActiveOAuthToken {
   token_hash: string;
   client_id: string;
   client_name: string;
+  logo_uri: string | null;
+  client_uri: string | null;
   scope: string;
   created_at: string;
   expires_at: string;
@@ -691,6 +693,40 @@ export async function revokeToken(db: D1Database, token: string): Promise<void> 
     .run();
 }
 
+const CIMD_CACHE_TTL_MS = 10 * 60_000;
+const cimdClientCache = new Map<
+  string,
+  { cachedUntil: number; client: Pick<OAuthClient, 'client_name' | 'logo_uri' | 'client_uri'> | null }
+>();
+
+async function resolveCimdClientDisplay(
+  db: D1Database,
+  clientId: string
+): Promise<Pick<OAuthClient, 'client_name' | 'logo_uri' | 'client_uri'> | null> {
+  if (!clientId.startsWith('https://')) return null;
+  const now = Date.now();
+  const cached = cimdClientCache.get(clientId);
+  if (cached && cached.cachedUntil > now) {
+    return cached.client;
+  }
+
+  const resolved = await Promise.race([
+    resolveOAuthClient(db, clientId),
+    new Promise<null>((resolve) => setTimeout(() => resolve(null), 2000))
+  ]);
+
+  const display = resolved
+    ? {
+        client_name: resolved.client_name,
+        logo_uri: resolved.logo_uri,
+        client_uri: resolved.client_uri
+      }
+    : null;
+
+  cimdClientCache.set(clientId, { cachedUntil: now + CIMD_CACHE_TTL_MS, client: display });
+  return display;
+}
+
 export async function listActiveOAuthTokens(db: D1Database): Promise<ActiveOAuthToken[]> {
   const now = new Date().toISOString();
   const { results } = await db
@@ -698,7 +734,7 @@ export async function listActiveOAuthTokens(db: D1Database): Promise<ActiveOAuth
       `SELECT
         t.token_hash,
         t.client_id,
-        COALESCE(c.client_name, t.client_id) AS client_name,
+        c.client_name AS db_client_name,
         t.scope,
         t.created_at,
         t.expires_at,
@@ -710,9 +746,42 @@ export async function listActiveOAuthTokens(db: D1Database): Promise<ActiveOAuth
       ORDER BY t.created_at DESC`
     )
     .bind(now, now)
-    .all<ActiveOAuthToken>();
+    .all<{
+      token_hash: string;
+      client_id: string;
+      db_client_name: string | null;
+      scope: string;
+      created_at: string;
+      expires_at: string;
+      refresh_expires_at: string | null;
+    }>();
 
-  return results;
+  const cimdIds = [
+    ...new Set(
+      results
+        .filter((r) => !r.db_client_name && r.client_id.startsWith('https://'))
+        .map((r) => r.client_id)
+    )
+  ];
+  const cimdEntries = await Promise.all(
+    cimdIds.map(async (id) => [id, await resolveCimdClientDisplay(db, id)] as const)
+  );
+  const cimdMap = new Map(cimdEntries);
+
+  return results.map((row) => {
+    const cimd = cimdMap.get(row.client_id);
+    return {
+      token_hash: row.token_hash,
+      client_id: row.client_id,
+      client_name: row.db_client_name ?? cimd?.client_name ?? row.client_id,
+      logo_uri: cimd?.logo_uri ?? null,
+      client_uri: cimd?.client_uri ?? null,
+      scope: row.scope,
+      created_at: row.created_at,
+      expires_at: row.expires_at,
+      refresh_expires_at: row.refresh_expires_at
+    };
+  });
 }
 
 export async function revokeTokenByHash(db: D1Database, tokenHash: string): Promise<void> {
