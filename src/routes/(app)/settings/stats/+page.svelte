@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { ExternalLink } from '@lucide/svelte';
   import type { PageProps } from './$types';
 
   let { data }: PageProps = $props();
@@ -27,7 +28,11 @@
     <span class="stat-value">{data.stats.artifacts}</span>
     <div class="stat-footer">
       <span class="stat-meta">
-        {data.stats.markdownArtifacts} Markdown · {data.stats.htmlArtifacts} HTML
+        {data.stats.markdownArtifacts} MD · {data.stats.htmlArtifacts} HTML
+        {#if data.stats.pinnedArtifacts > 0}
+          · {data.stats.pinnedArtifacts} pinned
+        {/if}
+        · {formatBytes(data.stats.contentBytes)}
       </span>
       <a href="/" class="stat-link">Browse →</a>
     </div>
@@ -37,13 +42,7 @@
     <span class="stat-label">Tags</span>
     <span class="stat-value">{data.stats.tags}</span>
     <div class="stat-footer">
-      <span class="stat-meta">
-        {#if data.stats.topTags.length > 0}
-          Top: {data.stats.topTags.map((t) => `#${t}`).join(' ')}
-        {:else}
-          No tags yet
-        {/if}
-      </span>
+      <span class="stat-meta">Unique tags across artifacts</span>
     </div>
   </div>
 
@@ -62,12 +61,52 @@
     <div class="stat-footer">
       <span class="stat-meta">
         {data.stats.totalShareViews}
-        {data.stats.totalShareViews === 1 ? 'total view' : 'total views'}
+        {data.stats.totalShareViews === 1 ? 'view' : 'views'}
+        {#if data.stats.totalShareViews > 0}
+          ({data.stats.views7d} in 7d · {data.stats.views30d} in 30d)
+        {/if}
       </span>
       <a href="/settings/shares" class="stat-link">Manage →</a>
     </div>
   </div>
 </div>
+
+{#if data.stats.topTags.length > 0}
+  <section class="sub-section">
+    <h3 class="sub-title">Top Tags</h3>
+    <div class="tag-cloud">
+      {#each data.stats.topTags as item (item.tag)}
+        <a href="/?tag={encodeURIComponent(item.tag)}" class="tag-pill">
+          <span>#{item.tag}</span>
+          <span class="tag-count">{item.count}</span>
+        </a>
+      {/each}
+    </div>
+  </section>
+{/if}
+
+{#if data.stats.topShares.length > 0}
+  <section class="sub-section">
+    <h3 class="sub-title">Most Viewed Shares</h3>
+    <ul class="top-shares">
+      {#each data.stats.topShares as share (share.token)}
+        <li class="top-share-row">
+          <a href={share.path} target="_blank" rel="noopener noreferrer" class="top-share-link">
+            <span class="top-share-title">{share.title}</span>
+            <ExternalLink size={12} strokeWidth={2} class="ext-icon" aria-hidden="true" />
+          </a>
+          <span class="top-share-views">
+            {share.viewsTotal}
+            {share.viewsTotal === 1 ? 'view' : 'views'}
+            {#if share.views7d > 0}
+              <span class="top-share-7d">({share.views7d} in 7d)</span>
+            {/if}
+          </span>
+        </li>
+      {/each}
+    </ul>
+  </section>
+{/if}
 
 <style>
   .stats-grid {
@@ -122,9 +161,121 @@
     text-decoration: underline;
   }
 
+  .sub-section {
+    margin-top: 1.75rem;
+  }
+
+  .sub-title {
+    margin: 0 0 0.7rem;
+    font-size: 0.9rem;
+    font-weight: 600;
+    color: var(--text-muted);
+  }
+
+  .tag-cloud {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.45rem;
+  }
+
+  .tag-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 0.28rem 0.65rem;
+    border: 1px solid var(--border);
+    border-radius: 9999px;
+    background: var(--bg);
+    color: var(--text);
+    font-size: 0.8rem;
+    text-decoration: none;
+    transition:
+      border-color 120ms ease,
+      background-color 120ms ease,
+      color 120ms ease;
+  }
+
+  .tag-pill:hover,
+  .tag-pill:focus-visible {
+    border-color: var(--link);
+    color: var(--link);
+    background: var(--surface-subtle);
+  }
+
+  .tag-count {
+    font-size: 0.72rem;
+    color: var(--text-muted);
+  }
+
+  .top-shares {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    border: 1px solid var(--border);
+    border-radius: 0.625rem;
+    background: var(--bg);
+    overflow: hidden;
+  }
+
+  .top-share-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 0.7rem 1rem;
+  }
+
+  .top-share-row + .top-share-row {
+    border-top: 1px solid var(--border-subtle);
+  }
+
+  .top-share-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    min-width: 0;
+    color: var(--text);
+    font-size: 0.88rem;
+    font-weight: 500;
+    text-decoration: none;
+  }
+
+  .top-share-title {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .top-share-link:hover,
+  .top-share-link:focus-visible {
+    color: var(--link);
+    text-decoration: underline;
+  }
+
+  :global(.ext-icon) {
+    color: var(--text-muted);
+    flex-shrink: 0;
+  }
+
+  .top-share-views {
+    font-size: 0.8rem;
+    color: var(--text-muted);
+    white-space: nowrap;
+  }
+
+  .top-share-7d {
+    opacity: 0.85;
+  }
+
   @media (max-width: 640px) {
     .stats-grid {
       grid-template-columns: 1fr;
+    }
+
+    .top-share-row {
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 0.25rem;
     }
   }
 </style>
