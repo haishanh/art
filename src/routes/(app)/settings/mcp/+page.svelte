@@ -51,66 +51,75 @@
 
 <div class="panel-header">
   <div>
-    <h2>Connected MCP Clients</h2>
+    <h2>MCP</h2>
     <p class="panel-desc">
       Connect AI agents over Streamable HTTP and manage active OAuth 2.1 tokens.
     </p>
   </div>
 </div>
 
-<div class="mcp-card">
-  <div class="mcp-endpoint-row">
-    <div class="mcp-endpoint-info">
-      <span class="mcp-label">Streamable HTTP MCP Endpoint</span>
-      <code class="mcp-url">{data.mcpEndpoint}</code>
+<section class="sub-section">
+  <h3 class="sub-title">Endpoint</h3>
+  <div class="mcp-card">
+    <div class="mcp-endpoint-row">
+      <div class="mcp-endpoint-info">
+        <span class="mcp-label">Streamable HTTP URL</span>
+        <code class="mcp-url">{data.mcpEndpoint}</code>
+      </div>
+      <button
+        type="button"
+        class="action-btn"
+        onclick={() => copyText('mcp-url', data.mcpEndpoint)}
+      >
+        {#if copiedKey === 'mcp-url'}
+          <Check size={13} strokeWidth={2.25} class="ok-icon" aria-hidden="true" />
+          <span>Copied</span>
+        {:else}
+          <Copy size={13} strokeWidth={2} aria-hidden="true" />
+          <span>Copy URL</span>
+        {/if}
+      </button>
     </div>
-    <button
-      type="button"
-      class="action-btn"
-      onclick={() => copyText('mcp-url', data.mcpEndpoint)}
-    >
-      {#if copiedKey === 'mcp-url'}
-        <Check size={13} strokeWidth={2.25} class="ok-icon" aria-hidden="true" />
-        <span>Copied</span>
-      {:else}
-        <Copy size={13} strokeWidth={2} aria-hidden="true" />
-        <span>Copy URL</span>
-      {/if}
-    </button>
+
+    <Collapsible.Root bind:open={snippetOpen}>
+      <Collapsible.Trigger class="snippet-toggle">
+        <ChevronDown
+          size={13}
+          strokeWidth={2}
+          class={snippetOpen ? 'chevron open' : 'chevron'}
+          aria-hidden="true"
+        />
+        <span>mcp_config.json snippet</span>
+      </Collapsible.Trigger>
+      <Collapsible.Content>
+        <div class="snippet-box">
+          <pre><code>{mcpConfigSnippet}</code></pre>
+          <button
+            type="button"
+            class="action-btn snippet-copy"
+            onclick={() => copyText('mcp-json', mcpConfigSnippet)}
+          >
+            {#if copiedKey === 'mcp-json'}
+              <Check size={13} strokeWidth={2.25} class="ok-icon" aria-hidden="true" />
+              <span>Copied</span>
+            {:else}
+              <Copy size={13} strokeWidth={2} aria-hidden="true" />
+              <span>Copy</span>
+            {/if}
+          </button>
+        </div>
+      </Collapsible.Content>
+    </Collapsible.Root>
+  </div>
+</section>
+
+<section class="sub-section">
+  <div class="sub-header">
+    <h3 class="sub-title">Connected Clients</h3>
+    <span class="sub-count">{data.tokens.length}</span>
   </div>
 
-  <Collapsible.Root bind:open={snippetOpen}>
-    <Collapsible.Trigger class="snippet-toggle">
-      <ChevronDown
-        size={13}
-        strokeWidth={2}
-        class={snippetOpen ? 'chevron open' : 'chevron'}
-        aria-hidden="true"
-      />
-      <span>mcp_config.json snippet</span>
-    </Collapsible.Trigger>
-    <Collapsible.Content>
-      <div class="snippet-box">
-        <pre><code>{mcpConfigSnippet}</code></pre>
-        <button
-          type="button"
-          class="action-btn snippet-copy"
-          onclick={() => copyText('mcp-json', mcpConfigSnippet)}
-        >
-          {#if copiedKey === 'mcp-json'}
-            <Check size={13} strokeWidth={2.25} class="ok-icon" aria-hidden="true" />
-            <span>Copied</span>
-          {:else}
-            <Copy size={13} strokeWidth={2} aria-hidden="true" />
-            <span>Copy</span>
-          {/if}
-        </button>
-      </div>
-    </Collapsible.Content>
-  </Collapsible.Root>
-</div>
-
-{#if data.tokens.length === 0}
+  {#if data.tokens.length === 0}
   <p class="empty">No active OAuth tokens.</p>
 {:else}
   <ul class="item-list">
@@ -184,10 +193,41 @@
     {/each}
   </ul>
 {/if}
+</section>
 
 <style>
+  .sub-section + .sub-section {
+    margin-top: 1.75rem;
+  }
+
+  .sub-header {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+    margin-bottom: 0.7rem;
+  }
+
+  .sub-title {
+    margin: 0 0 0.7rem;
+    font-size: 0.9rem;
+    font-weight: 600;
+    color: var(--text-muted);
+  }
+
+  .sub-header .sub-title {
+    margin: 0;
+  }
+
+  .sub-count {
+    padding: 0.08rem 0.45rem;
+    border-radius: 9999px;
+    background: var(--surface);
+    color: var(--text-muted);
+    font-size: 0.72rem;
+    font-weight: 500;
+  }
+
   .mcp-card {
-    margin-bottom: 1rem;
     padding: 0.9rem 1.1rem;
     border: 1px solid var(--border);
     border-radius: 0.625rem;
