@@ -230,25 +230,55 @@ export async function createSession(db: D1Database): Promise<{ token: string; ma
   return { token, maxAge: SESSION_TTL_SECONDS };
 }
 
+const SESSION_CACHE_TTL_MS = 60_000;
+const sessionCache = new WeakMap<D1Database, Map<string, { cachedUntil: number; expiresAt: number }>>();
+
+function getDbSessionCache(db: D1Database) {
+  let cache = sessionCache.get(db);
+  if (!cache) {
+    cache = new Map();
+    sessionCache.set(db, cache);
+  }
+  return cache;
+}
+
 export async function validateSession(db: D1Database, token: string | undefined): Promise<boolean> {
   if (!token) return false;
   const tokenHash = await sha256Hex(token);
+  const now = Date.now();
+  const cache = getDbSessionCache(db);
+  const hit = cache.get(tokenHash);
+  if (hit && hit.cachedUntil > now && hit.expiresAt > now) {
+    return true;
+  }
+
   const row = await db
     .prepare('SELECT expires_at FROM sessions WHERE token_hash = ?')
     .bind(tokenHash)
     .first<{ expires_at: string }>();
 
-  if (!row) return false;
-  if (new Date(row.expires_at).getTime() <= Date.now()) {
+  if (!row) {
+    cache.delete(tokenHash);
+    return false;
+  }
+  const expiresAt = new Date(row.expires_at).getTime();
+  if (expiresAt <= now) {
+    cache.delete(tokenHash);
     await db.prepare('DELETE FROM sessions WHERE token_hash = ?').bind(tokenHash).run();
     return false;
   }
+
+  cache.set(tokenHash, {
+    cachedUntil: Math.min(now + SESSION_CACHE_TTL_MS, expiresAt),
+    expiresAt
+  });
   return true;
 }
 
 export async function deleteSession(db: D1Database, token: string | undefined): Promise<void> {
   if (!token) return;
   const tokenHash = await sha256Hex(token);
+  getDbSessionCache(db).delete(tokenHash);
   await db.prepare('DELETE FROM sessions WHERE token_hash = ?').bind(tokenHash).run();
 }
 

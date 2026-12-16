@@ -421,14 +421,20 @@ export async function listTags(db: D1Database): Promise<Array<{ tag: string; cou
   return results.map((row) => ({ tag: row.tag, count: Number(row.count) }));
 }
 
-export async function getArtifact(db: D1Database, id: string): Promise<Artifact | null> {
-  const row = await db
+export function prepareGetArtifact(db: D1Database, id: string): D1PreparedStatement {
+  return db
     .prepare(
       'SELECT id, title, content, kind, tags, pinned, created_at, updated_at FROM artifacts WHERE id = ?'
     )
-    .bind(id)
-    .first<ArtifactRow>();
+    .bind(id);
+}
 
+export function mapArtifactRow(row: unknown): Artifact | null {
+  return row ? toArtifact(row as ArtifactRow) : null;
+}
+
+export async function getArtifact(db: D1Database, id: string): Promise<Artifact | null> {
+  const row = await prepareGetArtifact(db, id).first<ArtifactRow>();
   return row ? toArtifact(row) : null;
 }
 

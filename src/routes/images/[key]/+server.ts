@@ -8,5 +8,5 @@ export const GET: RequestHandler = async ({ params, request }) => {
     return new Response('Missing IMAGES R2 binding', { status: 500 });
   }
 
-  return serveR2Image(images, params.key, request, 'public, max-age=31536000, immutable');
+  return serveR2Image(images, params.key, request, 'private, max-age=31536000, immutable');
 };

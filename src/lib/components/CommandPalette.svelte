@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { onMount } from 'svelte';
   import { goto } from '$app/navigation';
   import { FileText, Image, Pin, Plus, Search, Settings } from '@lucide/svelte';
   import { Command, Dialog } from 'bits-ui';
@@ -39,10 +40,18 @@
     }
   ];
 
+  let { initialOpen = false }: { initialOpen?: boolean } = $props();
+
   let open = $state(false);
   let query = $state('');
   let artifacts = $state<SearchArtifact[]>([]);
   let loading = $state(false);
+
+  onMount(() => {
+    if (initialOpen) {
+      handleOpenChange(true);
+    }
+  });
 
   let controller: AbortController | null = null;
   let debounceTimer: ReturnType<typeof setTimeout> | null = null;

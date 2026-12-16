@@ -296,11 +296,10 @@ export async function getActiveShare(
   };
 }
 
-export async function listShares(
+export function prepareListShares(
   db: D1Database,
-  origin: string,
   options: { artifactId?: string; now?: Date } = {}
-): Promise<ShareSummary[]> {
+): D1PreparedStatement {
   const nowDate = options.now ?? new Date();
   const now = nowDate.toISOString();
   const since7d = utcDayDaysAgo(nowDate, 6);
@@ -323,8 +322,8 @@ export async function listShares(
     GROUP BY token
   ) v ON v.token = s.token`;
 
-  const { results } = options.artifactId
-    ? await db
+  return options.artifactId
+    ? db
         .prepare(
           `SELECT ${selectCols}
            FROM artifact_shares s
@@ -333,8 +332,7 @@ export async function listShares(
            ORDER BY s.rowid DESC`
         )
         .bind(since7d, since30d, options.artifactId, now)
-        .all<ShareRowWithViews>()
-    : await db
+    : db
         .prepare(
           `SELECT ${selectCols}
            FROM artifact_shares s
@@ -342,10 +340,20 @@ export async function listShares(
            WHERE s.revoked_at IS NULL AND (s.expires_at IS NULL OR s.expires_at > ?)
            ORDER BY s.rowid DESC`
         )
-        .bind(since7d, since30d, now)
-        .all<ShareRowWithViews>();
+        .bind(since7d, since30d, now);
+}
 
-  return results.map((row) => toShareSummary(row, origin));
+export function mapShareRows(rows: unknown[], origin: string): ShareSummary[] {
+  return (rows as ShareRowWithViews[]).map((row) => toShareSummary(row, origin));
+}
+
+export async function listShares(
+  db: D1Database,
+  origin: string,
+  options: { artifactId?: string; now?: Date } = {}
+): Promise<ShareSummary[]> {
+  const { results } = await prepareListShares(db, options).all<ShareRowWithViews>();
+  return mapShareRows(results, origin);
 }
 
 export async function revokeShare(db: D1Database, token: string): Promise<boolean> {

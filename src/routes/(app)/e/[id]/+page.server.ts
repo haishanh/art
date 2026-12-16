@@ -1,10 +1,11 @@
 import { error, fail } from '@sveltejs/kit';
 import { getEnv } from '#lib/server/cf-env.ts';
-import { getArtifact } from '#lib/server/artifacts.ts';
+import { mapArtifactRow, prepareGetArtifact } from '#lib/server/artifacts.ts';
 import { renderMarkdownCached } from '#lib/server/markdown.ts';
 import {
   createArtifactShare,
-  listShares,
+  mapShareRows,
+  prepareListShares,
   refreshArtifactShare,
   revokeShare
 } from '#lib/server/shares.ts';
@@ -16,17 +17,19 @@ export const load: PageServerLoad = async ({ params, url, locals, platform, setH
     error(500, 'Missing Cloudflare D1 binding (DB).');
   }
 
-  const artifactPromise = getArtifact(db, params.id);
-  const sharesPromise = listShares(db, url.origin, { artifactId: params.id });
-  const artifact = await artifactPromise;
+  const [artifactBatch, sharesBatch] = await db.batch([
+    prepareGetArtifact(db, params.id),
+    prepareListShares(db, { artifactId: params.id })
+  ]);
+  const artifact = mapArtifactRow(artifactBatch?.results?.[0]);
   if (!artifact) {
-    sharesPromise.catch(() => {});
     error(404, `Artifact "${params.id}" not found.`);
   }
+  const shares = mapShareRows(sharesBatch?.results ?? [], url.origin);
 
-  const [rendered, shares] = await Promise.all([
+  const rendered =
     artifact.kind === 'html'
-      ? Promise.resolve({
+      ? {
           html: undefined,
           htmlArtifact: {
             source: artifact.content,
@@ -35,8 +38,8 @@ export const load: PageServerLoad = async ({ params, url, locals, platform, setH
           },
           toc: [],
           timing: undefined as string | undefined
-        })
-      : renderMarkdownCached(
+        }
+      : await renderMarkdownCached(
           db,
           artifact.content,
           platform?.ctx?.waitUntil?.bind(platform.ctx)
@@ -45,9 +48,7 @@ export const load: PageServerLoad = async ({ params, url, locals, platform, setH
           htmlArtifact: undefined,
           toc: r.toc,
           timing: `render;desc="${r.cache}";dur=${r.durationMs.toFixed(1)}`
-        })),
-    sharesPromise
-  ]);
+        }));
 
   if (locals?.authenticated && rendered.timing) {
     setHeaders({ 'Server-Timing': rendered.timing });

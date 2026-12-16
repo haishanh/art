@@ -289,7 +289,7 @@ function rehypeMermaidPlaceholder() {
   };
 }
 
-const markdownProcessor = unified()
+const markdownProcessorWithMath = unified()
   .use(remarkParse)
   .use(remarkGfm)
   .use(remarkMath)
@@ -297,6 +297,17 @@ const markdownProcessor = unified()
   .use(rehypeSanitize)
   .use(rehypeExtractToc())
   .use(rehypeKatexDirect())
+  .use(rehypeGithubCallouts())
+  .use(rehypeMermaidPlaceholder())
+  .use(rehypeStringify, { allowDangerousHtml: true })
+  .freeze();
+
+const markdownProcessorPlain = unified()
+  .use(remarkParse)
+  .use(remarkGfm)
+  .use(remarkRehype)
+  .use(rehypeSanitize)
+  .use(rehypeExtractToc())
   .use(rehypeGithubCallouts())
   .use(rehypeMermaidPlaceholder())
   .use(rehypeStringify, { allowDangerousHtml: true })
@@ -327,7 +338,10 @@ export async function computeRenderCacheKey(markdownContent: string): Promise<st
 }
 
 export async function renderMarkdown(markdownContent: string): Promise<RenderedMarkdown> {
-  const file = await markdownProcessor.process(markdownContent);
+  const processor = markdownContent.includes('$')
+    ? markdownProcessorWithMath
+    : markdownProcessorPlain;
+  const file = await processor.process(markdownContent);
 
   return {
     html: String(file),

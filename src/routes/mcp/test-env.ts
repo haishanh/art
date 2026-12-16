@@ -38,6 +38,10 @@ export function createTestEnv(): {
     resolve(process.cwd(), 'migrations/0010_render_cache.sql'),
     'utf8'
   );
+  const migration11 = readFileSync(
+    resolve(process.cwd(), 'migrations/0011_artifacts_pinned_index.sql'),
+    'utf8'
+  );
   sqlite.exec(migration1);
   sqlite.exec(migration2);
   sqlite.exec(migration3);
@@ -48,6 +52,7 @@ export function createTestEnv(): {
   sqlite.exec(migration8);
   sqlite.exec(migration9);
   sqlite.exec(migration10);
+  sqlite.exec(migration11);
 
   const db = {
     prepare(query: string) {
@@ -70,21 +75,29 @@ export function createTestEnv(): {
           return { success: true, meta: { changes: Number(info.changes) }, results: [] };
         },
         // Used by batch(): executes without yielding so the whole batch is one transaction.
-        runSync() {
-          return sqlite.prepare(query).run(...bound);
+        execSync() {
+          if (/^\s*SELECT\b/i.test(query)) {
+            const results = sqlite.prepare(query).all(...bound);
+            return { success: true, meta: { changes: 0 }, results };
+          }
+          const info = sqlite.prepare(query).run(...bound);
+          return { success: true, meta: { changes: Number(info.changes) }, results: [] };
         }
       };
       return stmt;
     },
-    async batch(statements: Array<{ runSync?: () => { changes: number | bigint } }>) {
+    async batch(
+      statements: Array<{
+        execSync?: () => { success: boolean; meta: { changes: number }; results: unknown[] };
+      }>
+    ) {
       sqlite.exec('BEGIN');
       try {
         const results = statements.map((stmt) => {
-          if (typeof stmt.runSync !== 'function') {
+          if (typeof stmt.execSync !== 'function') {
             throw new Error('Test D1 batch only accepts statements prepared by this database.');
           }
-          const info = stmt.runSync();
-          return { success: true, meta: { changes: Number(info.changes) }, results: [] };
+          return stmt.execSync();
         });
         sqlite.exec('COMMIT');
         return results;

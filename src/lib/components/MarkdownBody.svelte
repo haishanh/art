@@ -1,5 +1,4 @@
 <script lang="ts">
-  import 'katex/dist/katex.min.css';
   import { Check, Copy, Minus, Plus, RotateCcw, X } from '@lucide/svelte';
   import { Dialog } from 'bits-ui';
   import { getAllContexts, mount, unmount } from 'svelte';
@@ -219,6 +218,10 @@
     void content;
     return (container) => {
       const cleanups: Array<() => void> = [];
+
+      if (container.querySelector('.katex')) {
+        void import('katex/dist/katex.min.css');
+      }
 
       const codeBlocks = container.querySelectorAll('pre:not(.mermaid-fallback)');
       for (const pre of codeBlocks) {

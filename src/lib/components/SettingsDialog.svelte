@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { onMount } from 'svelte';
   import { BookOpen, Check, ChevronsUpDown, Palette, SlidersHorizontal, X } from '@lucide/svelte';
   import { Dialog, RadioGroup, Select, Tabs, mergeProps } from 'bits-ui';
   import type { ThemePreferences } from '#lib/theme.svelte.ts';
@@ -19,13 +20,20 @@
 
   interface Props {
     prefs: ThemePreferences;
+    initialOpen?: boolean;
   }
 
-  let { prefs }: Props = $props();
+  let { prefs, initialOpen = false }: Props = $props();
 
   let open = $state(false);
   let activeSection = $state<'themes' | 'reading'>('themes');
   let activeModeTab = $state<'light' | 'dark'>('dark');
+
+  onMount(() => {
+    if (initialOpen) {
+      handleOpenChange(true);
+    }
+  });
 
   const appearanceItems = APPEARANCE_OPTIONS.map((o) => ({ value: o.value, label: o.label }));
 
