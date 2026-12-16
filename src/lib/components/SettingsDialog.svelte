@@ -109,12 +109,12 @@
 {/snippet}
 
 <Dialog.Root {open} onOpenChange={handleOpenChange}>
-  <Tooltip label="Preferences" side="right">
+  <Tooltip label="Appearance" side="right">
     {#snippet trigger({ props: tooltipProps })}
       <Dialog.Trigger>
         {#snippet child({ props: dialogProps })}
           {@const mergedProps = mergeProps(tooltipProps, dialogProps)}
-          <button {...mergedProps} type="button" class="floating-btn" aria-label="Open preferences">
+          <button {...mergedProps} type="button" class="floating-btn" aria-label="Open appearance">
             <SlidersHorizontal size={14} strokeWidth={2} aria-hidden="true" />
           </button>
         {/snippet}
@@ -134,8 +134,8 @@
         class="art-settings-layout"
       >
         <aside class="art-settings-sidebar">
-          <Dialog.Title class="art-settings-title">Preferences</Dialog.Title>
-          <Tabs.List class="art-settings-nav" aria-label="Preference sections">
+          <Dialog.Title class="art-settings-title">Appearance</Dialog.Title>
+          <Tabs.List class="art-settings-nav" aria-label="Appearance sections">
             <Tabs.Trigger value="themes" class="art-settings-nav-item">
               <Palette size={16} strokeWidth={1.9} aria-hidden="true" />
               <span>Themes</span>
@@ -152,7 +152,7 @@
             <h3 class="art-settings-section-title">
               {activeSection === 'themes' ? 'Themes' : 'Reading'}
             </h3>
-            <Dialog.Close class="art-settings-close" aria-label="Close preferences">
+            <Dialog.Close class="art-settings-close" aria-label="Close appearance">
               <X size={16} strokeWidth={2} aria-hidden="true" />
             </Dialog.Close>
           </div>

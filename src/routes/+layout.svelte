@@ -116,13 +116,13 @@
     {#if SettingsDialogComponent}
       <SettingsDialogComponent {prefs} initialOpen={true} />
     {:else}
-      <Tooltip label="Preferences" side="right">
+      <Tooltip label="Appearance" side="right">
         {#snippet trigger({ props: tooltipProps })}
           <button
             {...tooltipProps}
             type="button"
             class="floating-btn"
-            aria-label="Open preferences"
+            aria-label="Open appearance"
             onclick={openSettingsDialog}
           >
             <SlidersHorizontal size={14} strokeWidth={2} aria-hidden="true" />
