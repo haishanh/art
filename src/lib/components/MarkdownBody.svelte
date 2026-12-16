@@ -220,7 +220,8 @@
     return (container) => {
       const cleanups: Array<() => void> = [];
 
-      for (const pre of container.querySelectorAll('pre')) {
+      const codeBlocks = container.querySelectorAll('pre');
+      for (const pre of codeBlocks) {
         const wrapper = document.createElement('div');
         wrapper.className = 'code-block';
         pre.parentNode?.insertBefore(wrapper, pre);
@@ -241,6 +242,14 @@
             wrapper.remove();
           }
         });
+      }
+
+      if (codeBlocks.length > 0) {
+        const highlightController = new AbortController();
+        void import('../client-highlight.ts').then(({ highlightCodeBlocks }) =>
+          highlightCodeBlocks(container, highlightController.signal)
+        );
+        cleanups.push(() => highlightController.abort());
       }
 
       for (const table of container.querySelectorAll('table')) {

@@ -83,10 +83,7 @@ describe('/e/[id] page server load', () => {
     ]);
     expect(result.html).toContain('<img src="/images/test.png" alt="diagram">');
     expect(result.html).toContain('<table>');
-    expect(result.html).toContain(
-      'class="shiki shiki-themes github-light-default github-dark-default"'
-    );
-    expect(result.html).toContain('--shiki-dark:');
+    expect(result.html).toContain('<pre><code class="language-ts">');
     expect(result.html).toContain('plain fallback');
     expect(result.html).toContain('class="mermaid-diagram"');
     expect(result.html).toContain('<svg ');
