@@ -1,6 +1,8 @@
 # art
 
-A personal, single-owner markdown artifact store and Streamable HTTP **MCP server** built with SvelteKit and deployed on Cloudflare Workers (D1 + private R2).
+> Artifact store for you and your agents.
+
+A personal, single-owner Markdown & HTML artifact store and Streamable HTTP **MCP server** built with SvelteKit and deployed on Cloudflare Workers (D1 + private R2).
 
 ## Local Development
 
