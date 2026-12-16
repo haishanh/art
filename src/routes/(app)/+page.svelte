@@ -12,6 +12,7 @@
     X
   } from '@lucide/svelte';
   import LocalTime from '#lib/components/LocalTime.svelte';
+  import Logo from '#lib/components/Logo.svelte';
   import type { PageProps } from './$types';
 
   let { data }: PageProps = $props();
@@ -89,7 +90,9 @@
 </svelte:head>
 
 <header class="page-header">
-  <a href="/" class="brand">Artifacts</a>
+  <a href="/" class="brand" aria-label="Artifacts">
+    <Logo height={26} />
+  </a>
 
   <nav class="header-nav" aria-label="Primary">
     <a href="/new" class="nav-item">
@@ -260,6 +263,9 @@
   }
 
   .brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
     color: var(--text);
     font-size: 0.975rem;
     font-weight: 600;

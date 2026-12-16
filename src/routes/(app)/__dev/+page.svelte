@@ -43,6 +43,11 @@
           label: '404 Error Page',
           description: 'Preview the styled 404 error page for a missing route.',
           href: '/__dev-404-preview'
+        },
+        {
+          label: 'Logo & Icon Variants',
+          description: 'Inspect the header wordmark, favicon.svg, and PNG icons on dark & light.',
+          href: '/__dev/logos'
         }
       ]
     },

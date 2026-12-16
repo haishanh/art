@@ -44,9 +44,10 @@
 </script>
 
 <svelte:head>
-  <link rel="icon" type="image/png" sizes="192x192" href="https://haishan.me/favicon-192.png" />
-  <link rel="icon" type="image/png" sizes="512x512" href="https://haishan.me/favicon-512.png" />
-  <link rel="apple-touch-icon" href="https://haishan.me/favicon-192.png" />
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  <link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png" />
+  <link rel="icon" type="image/png" sizes="512x512" href="/icon-512.png" />
+  <link rel="apple-touch-icon" href="/icon-192.png" />
 </svelte:head>
 
 <Tooltip.Provider delayDuration={200}>
