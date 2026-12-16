@@ -17,7 +17,7 @@
 <div class="panel-header">
   <div>
     <h2>Stats</h2>
-    <p class="panel-desc">Overview of your artifacts, revisions, images, and shared snapshots.</p>
+    <p class="panel-desc">Overview of your artifacts, tags, images, and shared snapshots.</p>
   </div>
 </div>
 
@@ -34,10 +34,16 @@
   </div>
 
   <div class="stat-card">
-    <span class="stat-label">Saved Revisions</span>
-    <span class="stat-value">{data.stats.revisions}</span>
+    <span class="stat-label">Tags</span>
+    <span class="stat-value">{data.stats.tags}</span>
     <div class="stat-footer">
-      <span class="stat-meta">Automatic edit snapshots</span>
+      <span class="stat-meta">
+        {#if data.stats.topTags.length > 0}
+          Top: {data.stats.topTags.map((t) => `#${t}`).join(' ')}
+        {:else}
+          No tags yet
+        {/if}
+      </span>
     </div>
   </div>
 
