@@ -288,7 +288,7 @@
           openLightbox({ kind: 'image', src: el.currentSrc || el.src, alt: el.alt || '' });
           return;
         }
-        const svg = el.querySelector('svg');
+        const svg = el.querySelector('svg.pele');
         if (svg) {
           const source = el.getAttribute('data-mermaid-source') ?? '';
           openLightbox({ kind: 'svg', html: svg.outerHTML, alt: 'Mermaid diagram', source });
