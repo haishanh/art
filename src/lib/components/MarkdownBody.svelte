@@ -6,6 +6,7 @@
   import type { Attachment } from 'svelte/attachments';
   import CopyCodeButton from './CopyCodeButton.svelte';
   import MermaidActions from './MermaidActions.svelte';
+  import TableActions from './TableActions.svelte';
 
   type LightboxItem =
     | { kind: 'image'; src: string; alt: string }
@@ -237,6 +238,34 @@
           unmount(instance);
           if (wrapper.parentNode) {
             wrapper.parentNode.insertBefore(pre, wrapper);
+            wrapper.remove();
+          }
+        });
+      }
+
+      for (const table of container.querySelectorAll('table')) {
+        if (!(table instanceof HTMLTableElement)) continue;
+        const wrapper = document.createElement('div');
+        wrapper.className = 'table-block';
+        const scroll = document.createElement('div');
+        scroll.className = 'table-scroll';
+        table.parentNode?.insertBefore(wrapper, table);
+        scroll.appendChild(table);
+        wrapper.appendChild(scroll);
+
+        const instance = mount(TableActions, {
+          target: wrapper,
+          anchor: scroll,
+          context,
+          props: {
+            getTable: () => table
+          }
+        });
+
+        cleanups.push(() => {
+          unmount(instance);
+          if (wrapper.parentNode) {
+            wrapper.parentNode.insertBefore(table, wrapper);
             wrapper.remove();
           }
         });
@@ -642,6 +671,28 @@
       --callout-accent: #ef4444;
     }
 
+    .table-block {
+      margin: 1.25rem 0;
+      padding: 0.45rem;
+      border: 1px solid var(--border);
+      border-radius: 0.65rem;
+      background: var(--surface-subtle);
+      display: flex;
+      flex-direction: column;
+      gap: 0.4rem;
+    }
+
+    .table-scroll {
+      overflow-x: auto;
+      border: 1px solid var(--border);
+      border-radius: 0.45rem;
+      background: var(--bg);
+    }
+
+    .table-block table {
+      margin: 0;
+    }
+
     table {
       width: 100%;
       border-collapse: collapse;
@@ -650,14 +701,19 @@
 
     th,
     td {
-      border: 1px solid var(--border);
-      padding: 0.5rem 0.75rem;
+      border-bottom: 1px solid var(--border-subtle);
+      padding: 0.6rem 0.85rem;
       text-align: left;
     }
 
     th {
       background: var(--surface-subtle);
       font-weight: 600;
+      border-bottom: 1px solid var(--border);
+    }
+
+    tbody tr:last-child td {
+      border-bottom: 0;
     }
 
     hr {
