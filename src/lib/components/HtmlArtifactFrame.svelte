@@ -398,7 +398,7 @@ ${bridgeScript}
     border-radius: 0.75rem;
     background: var(--bg);
     overflow: hidden;
-    font-family: 'IBM Plex Sans Variable', system-ui, sans-serif;
+    font-family: 'Inter Variable', system-ui, sans-serif;
   }
 
   .html-toolbar {

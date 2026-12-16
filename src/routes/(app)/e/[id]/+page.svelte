@@ -460,7 +460,7 @@
     justify-content: space-between;
     gap: 1rem;
     padding: 1.15rem 2rem;
-    font-family: 'IBM Plex Sans Variable', system-ui, sans-serif;
+    font-family: 'Inter Variable', system-ui, sans-serif;
   }
 
   .page-header + :global(.artifact-layout) {

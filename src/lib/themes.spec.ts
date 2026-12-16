@@ -53,11 +53,11 @@ describe('theme parsers', () => {
     expect(parseArticleWidth('huge')).toBe(DEFAULT_ARTICLE_WIDTH);
   });
 
-  it('parses valid article fonts and falls back to ibm-plex-sans', () => {
+  it('parses valid article fonts and falls back to inter', () => {
     for (const option of ARTICLE_FONT_OPTIONS) {
       expect(parseArticleFont(option.id)).toBe(option.id);
     }
-    expect(DEFAULT_ARTICLE_FONT).toBe('ibm-plex-sans');
+    expect(DEFAULT_ARTICLE_FONT).toBe('inter');
     expect(parseArticleFont(undefined)).toBe(DEFAULT_ARTICLE_FONT);
     expect(parseArticleFont('comic-sans')).toBe(DEFAULT_ARTICLE_FONT);
   });

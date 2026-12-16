@@ -116,7 +116,7 @@
     justify-content: space-between;
     gap: 0.65rem;
     padding: 1.15rem 2rem;
-    font-family: 'IBM Plex Sans Variable', system-ui, sans-serif;
+    font-family: 'Inter Variable', system-ui, sans-serif;
     font-size: 0.8rem;
     color: var(--text-muted);
   }

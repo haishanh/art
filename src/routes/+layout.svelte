@@ -6,11 +6,11 @@
   function loadArticleFontCss(font: ArticleFont) {
     if (loadedFonts[font]) return;
     loadedFonts[font] = true;
-    if (font === 'ibm-plex-sans') {
-      void import('@fontsource-variable/ibm-plex-sans/wght-italic.css');
-    } else if (font === 'inter') {
-      void import('@fontsource-variable/inter/index.css');
+    if (font === 'inter') {
       void import('@fontsource-variable/inter/wght-italic.css');
+    } else if (font === 'ibm-plex-sans') {
+      void import('@fontsource-variable/ibm-plex-sans/index.css');
+      void import('@fontsource-variable/ibm-plex-sans/wght-italic.css');
     } else if (font === 'newsreader') {
       void import('@fontsource-variable/newsreader/index.css');
       void import('@fontsource-variable/newsreader/wght-italic.css');
@@ -22,7 +22,7 @@
 </script>
 
 <script lang="ts">
-  import '@fontsource-variable/ibm-plex-sans/index.css';
+  import '@fontsource-variable/inter/index.css';
   import '@fontsource-variable/jetbrains-mono/index.css';
   import '#lib/styles/theme.css';
   import { Palette } from '@lucide/svelte';

@@ -498,7 +498,7 @@
     padding: 0.5rem 0.85rem;
     border-bottom: 1px solid var(--border);
     background: var(--surface-subtle);
-    font-family: 'IBM Plex Sans Variable', system-ui, sans-serif;
+    font-family: 'Inter Variable', system-ui, sans-serif;
     font-size: 0.78rem;
     color: var(--text-muted);
   }

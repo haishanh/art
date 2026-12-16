@@ -38,7 +38,7 @@ export const DEFAULT_APPEARANCE: AppearanceMode = 'system';
 export const DEFAULT_LIGHT_THEME: LightThemeId = 'paper';
 export const DEFAULT_DARK_THEME: DarkThemeId = 'obsidian';
 export const DEFAULT_ARTICLE_WIDTH: ArticleWidth = 'standard';
-export const DEFAULT_ARTICLE_FONT: ArticleFont = 'ibm-plex-sans';
+export const DEFAULT_ARTICLE_FONT: ArticleFont = 'inter';
 
 export const ARTICLE_WIDTH_OPTIONS: readonly ArticleWidthOption[] = [
   { id: 'standard', name: 'Standard', description: '860px reading column' },
@@ -48,16 +48,16 @@ export const ARTICLE_WIDTH_OPTIONS: readonly ArticleWidthOption[] = [
 
 export const ARTICLE_FONT_OPTIONS: readonly ArticleFontOption[] = [
   {
-    id: 'ibm-plex-sans',
-    name: 'IBM Plex Sans',
-    category: 'Sans',
-    fontFamily: "'IBM Plex Sans Variable', system-ui, sans-serif"
-  },
-  {
     id: 'inter',
     name: 'Inter',
     category: 'Sans',
     fontFamily: "'Inter Variable', system-ui, sans-serif"
+  },
+  {
+    id: 'ibm-plex-sans',
+    name: 'IBM Plex Sans',
+    category: 'Sans',
+    fontFamily: "'IBM Plex Sans Variable', system-ui, sans-serif"
   },
   {
     id: 'newsreader',
