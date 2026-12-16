@@ -1,6 +1,6 @@
 import { error } from '@sveltejs/kit';
 import { getEnv } from '#lib/server/cf-env.ts';
-import { renderMarkdown } from '#lib/server/markdown.ts';
+import { renderMarkdownCached } from '#lib/server/markdown.ts';
 import {
   getActiveShare,
   isLikelyBotUserAgent,
@@ -41,7 +41,11 @@ export const load: PageServerLoad = async ({ params, url, request, locals, platf
           },
           toc: []
         }
-      : await renderMarkdown(rewritten).then((r) => ({
+      : await renderMarkdownCached(
+          db,
+          rewritten,
+          platform?.ctx?.waitUntil?.bind(platform.ctx)
+        ).then((r) => ({
           html: r.html,
           htmlArtifact: undefined,
           toc: r.toc

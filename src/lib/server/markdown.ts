@@ -295,6 +295,29 @@ const markdownProcessor = unified()
   .use(rehypeStringify, { allowDangerousHtml: true })
   .freeze();
 
+export const RENDER_VERSION = 'v2-client-shiki-pele';
+
+const MEMORY_CACHE_LIMIT = 64;
+const memoryCache = new Map<string, RenderedMarkdown>();
+const textEncoder = new TextEncoder();
+
+function setMemoryCache(key: string, value: RenderedMarkdown) {
+  if (memoryCache.has(key)) {
+    memoryCache.delete(key);
+  } else if (memoryCache.size >= MEMORY_CACHE_LIMIT) {
+    const oldest = memoryCache.keys().next().value;
+    if (oldest !== undefined) memoryCache.delete(oldest);
+  }
+  memoryCache.set(key, value);
+}
+
+export async function computeRenderCacheKey(markdownContent: string): Promise<string> {
+  const bytes = textEncoder.encode(`${RENDER_VERSION}\0${markdownContent}`);
+  const digest = await crypto.subtle.digest('SHA-256', bytes);
+  const hex = Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('');
+  return `${RENDER_VERSION}:${hex}`;
+}
+
 export async function renderMarkdown(markdownContent: string): Promise<RenderedMarkdown> {
   const file = await markdownProcessor.process(markdownContent);
 
@@ -302,4 +325,55 @@ export async function renderMarkdown(markdownContent: string): Promise<RenderedM
     html: String(file),
     toc: (file.data.toc as TocItem[] | undefined) ?? []
   };
+}
+
+export async function renderMarkdownCached(
+  db: D1Database,
+  markdownContent: string,
+  waitUntil?: (promise: Promise<unknown>) => void
+): Promise<RenderedMarkdown> {
+  const cacheKey = await computeRenderCacheKey(markdownContent);
+
+  const memHit = memoryCache.get(cacheKey);
+  if (memHit) {
+    setMemoryCache(cacheKey, memHit);
+    return memHit;
+  }
+
+  try {
+    const cached = await db
+      .prepare('SELECT html, toc FROM render_cache WHERE cache_key = ?')
+      .bind(cacheKey)
+      .first<{ html: string; toc: string }>();
+
+    if (cached) {
+      const parsed: RenderedMarkdown = {
+        html: cached.html,
+        toc: JSON.parse(cached.toc) as TocItem[]
+      };
+      setMemoryCache(cacheKey, parsed);
+      return parsed;
+    }
+  } catch {
+    // Fall through to live render if cache lookup fails
+  }
+
+  const rendered = await renderMarkdown(markdownContent);
+  setMemoryCache(cacheKey, rendered);
+
+  const persistPromise = db
+    .prepare(
+      'INSERT OR REPLACE INTO render_cache (cache_key, html, toc, created_at) VALUES (?, ?, ?, ?)'
+    )
+    .bind(cacheKey, rendered.html, JSON.stringify(rendered.toc), new Date().toISOString())
+    .run()
+    .catch(() => {});
+
+  if (waitUntil) {
+    waitUntil(persistPromise);
+  } else {
+    await persistPromise;
+  }
+
+  return rendered;
 }

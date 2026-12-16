@@ -1,7 +1,7 @@
 import { error, fail } from '@sveltejs/kit';
 import { getEnv } from '#lib/server/cf-env.ts';
 import { getArtifact } from '#lib/server/artifacts.ts';
-import { renderMarkdown } from '#lib/server/markdown.ts';
+import { renderMarkdownCached } from '#lib/server/markdown.ts';
 import {
   createArtifactShare,
   listShares,
@@ -10,7 +10,7 @@ import {
 } from '#lib/server/shares.ts';
 import type { Actions, PageServerLoad } from './$types';
 
-export const load: PageServerLoad = async ({ params, url }) => {
+export const load: PageServerLoad = async ({ params, url, platform }) => {
   const db = getEnv().DB;
   if (!db) {
     error(500, 'Missing Cloudflare D1 binding (DB).');
@@ -35,7 +35,11 @@ export const load: PageServerLoad = async ({ params, url }) => {
           },
           toc: []
         })
-      : renderMarkdown(artifact.content).then((r) => ({
+      : renderMarkdownCached(
+          db,
+          artifact.content,
+          platform?.ctx?.waitUntil?.bind(platform.ctx)
+        ).then((r) => ({
           html: r.html,
           htmlArtifact: undefined,
           toc: r.toc

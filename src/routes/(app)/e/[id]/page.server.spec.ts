@@ -96,6 +96,13 @@ describe('/e/[id] page server load', () => {
     expect(result.html).toContain('class="katex-display"');
     expect(result.html).not.toContain('<script>');
     expect(result.html).not.toContain('javascript:');
+
+    // Verify rendered HTML + TOC were persisted to the D1 render_cache table
+    const cachedRow = await env.db
+      .prepare('SELECT html, toc FROM render_cache')
+      .first<{ html: string; toc: string }>();
+    expect(cachedRow?.html).toBe(result.html);
+    expect(JSON.parse(cachedRow?.toc ?? '[]')).toEqual(result.toc);
   });
 
   it('throws 404 when artifact is not found', async () => {

@@ -7,10 +7,10 @@ import {
 } from '#lib/server/artifacts.ts';
 import { getEnv } from '#lib/server/cf-env.ts';
 import { computeLineDiff } from '#lib/server/diff.ts';
-import { renderMarkdown } from '#lib/server/markdown.ts';
+import { renderMarkdownCached } from '#lib/server/markdown.ts';
 import type { Actions, PageServerLoad } from './$types';
 
-export const load: PageServerLoad = async ({ params, url }) => {
+export const load: PageServerLoad = async ({ params, url, platform }) => {
   const db = getEnv().DB;
   if (!db) {
     error(500, 'Missing Cloudflare D1 binding (DB).');
@@ -32,7 +32,15 @@ export const load: PageServerLoad = async ({ params, url }) => {
     selectedId !== undefined ? await getArtifactRevision(db, params.id, selectedId) : null;
 
   const diff = selected ? computeLineDiff(selected.content, artifact.content) : null;
-  const previewHtml = selected ? (await renderMarkdown(selected.content)).html : null;
+  const previewHtml = selected
+    ? (
+        await renderMarkdownCached(
+          db,
+          selected.content,
+          platform?.ctx?.waitUntil?.bind(platform.ctx)
+        )
+      ).html
+    : null;
 
   return {
     artifact: {
