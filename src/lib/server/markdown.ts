@@ -411,3 +411,13 @@ export async function renderMarkdownCached(
 
   return { ...rendered, cache: 'miss', durationMs: performance.now() - start };
 }
+
+export async function clearRenderCache(db: D1Database): Promise<number> {
+  memoryCache.clear();
+  try {
+    const res = await db.prepare('DELETE FROM render_cache').run();
+    return Number(res.meta?.changes ?? 0);
+  } catch {
+    return 0;
+  }
+}

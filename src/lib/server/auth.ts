@@ -745,6 +745,7 @@ export async function listActiveSessions(
 
 export async function deleteSessionByHash(db: D1Database, tokenHash: string): Promise<void> {
   if (!tokenHash) return;
+  getDbSessionCache(db).delete(tokenHash);
   await db.prepare('DELETE FROM sessions WHERE token_hash = ?').bind(tokenHash).run();
 }
 
@@ -754,6 +755,10 @@ export async function deleteOtherSessions(
 ): Promise<void> {
   if (!currentSessionToken) return;
   const currentHash = await sha256Hex(currentSessionToken);
+  const cache = getDbSessionCache(db);
+  for (const key of cache.keys()) {
+    if (key !== currentHash) cache.delete(key);
+  }
   await db.prepare('DELETE FROM sessions WHERE token_hash != ?').bind(currentHash).run();
 }
 

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { enhance } from '$app/forms';
   import { AlertDialog } from 'bits-ui';
   import type { Snippet } from 'svelte';
 
@@ -8,6 +9,7 @@
     confirmLabel?: string;
     cancelLabel?: string;
     formAction: string;
+    enhanced?: boolean;
     trigger: Snippet<[{ props: Record<string, unknown> }]>;
     children?: Snippet;
   }
@@ -18,12 +20,30 @@
     confirmLabel = 'Confirm',
     cancelLabel = 'Cancel',
     formAction,
+    enhanced = false,
     trigger,
     children
   }: Props = $props();
+
+  let open = $state(false);
 </script>
 
-<AlertDialog.Root>
+{#snippet formBody()}
+  {#if children}
+    <div class="art-alert-body">
+      {@render children()}
+    </div>
+  {/if}
+
+  <div class="art-alert-actions">
+    <AlertDialog.Cancel type="button" class="art-alert-cancel">
+      {cancelLabel}
+    </AlertDialog.Cancel>
+    <button type="submit" class="art-alert-confirm">{confirmLabel}</button>
+  </div>
+{/snippet}
+
+<AlertDialog.Root bind:open>
   <AlertDialog.Trigger>
     {#snippet child({ props })}
       {@render trigger({ props })}
@@ -36,20 +56,25 @@
       <AlertDialog.Title class="art-alert-title">{title}</AlertDialog.Title>
       <AlertDialog.Description class="art-alert-desc">{description}</AlertDialog.Description>
 
-      <form method="POST" action={formAction} class="art-alert-form">
-        {#if children}
-          <div class="art-alert-body">
-            {@render children()}
-          </div>
-        {/if}
-
-        <div class="art-alert-actions">
-          <AlertDialog.Cancel type="button" class="art-alert-cancel">
-            {cancelLabel}
-          </AlertDialog.Cancel>
-          <button type="submit" class="art-alert-confirm">{confirmLabel}</button>
-        </div>
-      </form>
+      {#if enhanced}
+        <form
+          method="POST"
+          action={formAction}
+          class="art-alert-form"
+          use:enhance={() => {
+            return async ({ update }) => {
+              open = false;
+              await update();
+            };
+          }}
+        >
+          {@render formBody()}
+        </form>
+      {:else}
+        <form method="POST" action={formAction} class="art-alert-form">
+          {@render formBody()}
+        </form>
+      {/if}
     </AlertDialog.Content>
   </AlertDialog.Portal>
 </AlertDialog.Root>
