@@ -18,6 +18,13 @@ export interface RenderedMarkdown {
   toc: TocItem[];
 }
 
+export type RenderCacheStatus = 'mem' | 'd1' | 'miss';
+
+export interface CachedRenderedMarkdown extends RenderedMarkdown {
+  cache: RenderCacheStatus;
+  durationMs: number;
+}
+
 interface HastNode {
   type: string;
   tagName?: string;
@@ -331,13 +338,14 @@ export async function renderMarkdownCached(
   db: D1Database,
   markdownContent: string,
   waitUntil?: (promise: Promise<unknown>) => void
-): Promise<RenderedMarkdown> {
+): Promise<CachedRenderedMarkdown> {
+  const start = performance.now();
   const cacheKey = await computeRenderCacheKey(markdownContent);
 
   const memHit = memoryCache.get(cacheKey);
   if (memHit) {
     setMemoryCache(cacheKey, memHit);
-    return memHit;
+    return { ...memHit, cache: 'mem', durationMs: performance.now() - start };
   }
 
   try {
@@ -352,7 +360,7 @@ export async function renderMarkdownCached(
         toc: JSON.parse(cached.toc) as TocItem[]
       };
       setMemoryCache(cacheKey, parsed);
-      return parsed;
+      return { ...parsed, cache: 'd1', durationMs: performance.now() - start };
     }
   } catch {
     // Fall through to live render if cache lookup fails
@@ -375,5 +383,5 @@ export async function renderMarkdownCached(
     await persistPromise;
   }
 
-  return rendered;
+  return { ...rendered, cache: 'miss', durationMs: performance.now() - start };
 }

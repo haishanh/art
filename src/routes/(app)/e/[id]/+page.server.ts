@@ -10,7 +10,7 @@ import {
 } from '#lib/server/shares.ts';
 import type { Actions, PageServerLoad } from './$types';
 
-export const load: PageServerLoad = async ({ params, url, platform }) => {
+export const load: PageServerLoad = async ({ params, url, locals, platform, setHeaders }) => {
   const db = getEnv().DB;
   if (!db) {
     error(500, 'Missing Cloudflare D1 binding (DB).');
@@ -33,7 +33,8 @@ export const load: PageServerLoad = async ({ params, url, platform }) => {
             title: artifact.title,
             openHref: `/e/${encodeURIComponent(artifact.id)}.html`
           },
-          toc: []
+          toc: [],
+          timing: undefined as string | undefined
         })
       : renderMarkdownCached(
           db,
@@ -42,10 +43,15 @@ export const load: PageServerLoad = async ({ params, url, platform }) => {
         ).then((r) => ({
           html: r.html,
           htmlArtifact: undefined,
-          toc: r.toc
+          toc: r.toc,
+          timing: `render;desc="${r.cache}";dur=${r.durationMs.toFixed(1)}`
         })),
     sharesPromise
   ]);
+
+  if (locals?.authenticated && rendered.timing) {
+    setHeaders({ 'Server-Timing': rendered.timing });
+  }
 
   return {
     artifact: {
