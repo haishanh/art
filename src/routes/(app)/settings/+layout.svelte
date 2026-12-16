@@ -132,8 +132,8 @@
     display: flex;
     align-items: center;
     gap: 0.55rem;
-    width: 100%;
-    padding: 0.5rem 0.8rem;
+    padding: 0.5rem 0.85rem;
+    box-sizing: border-box;
     border-radius: 9999px;
     color: var(--text-muted);
     font-size: 0.875rem;
