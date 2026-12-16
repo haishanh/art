@@ -1,6 +1,6 @@
-# art
+<img src="static/favicon.svg" alt="art" width="48" height="48" />
 
-> Artifact store for you and your agents.
+> art - artifact store for you and your agents.
 
 A personal, single-owner Markdown & HTML artifact store and Streamable HTTP **MCP server** built with SvelteKit and deployed on Cloudflare Workers (D1 + private R2).
 
