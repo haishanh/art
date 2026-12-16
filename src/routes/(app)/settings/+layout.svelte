@@ -1,6 +1,6 @@
 <script lang="ts">
   import { page } from '$app/state';
-  import { HardDrive, Monitor, Share2 } from '@lucide/svelte';
+  import { HardDrive, Image, Monitor, Share2 } from '@lucide/svelte';
   import type { Snippet } from 'svelte';
   import AppHeader from '#lib/components/AppHeader.svelte';
 
@@ -58,6 +58,14 @@
         >
           <Monitor size={15} strokeWidth={1.9} aria-hidden="true" />
           <span>Sessions</span>
+        </a>
+        <a
+          href="/settings/images"
+          class="settings-nav-item"
+          aria-current={pathname === '/settings/images' ? 'page' : undefined}
+        >
+          <Image size={15} strokeWidth={1.9} aria-hidden="true" />
+          <span>Images</span>
         </a>
         <a
           href="/settings/storage"

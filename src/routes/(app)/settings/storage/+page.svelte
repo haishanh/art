@@ -39,7 +39,7 @@
     <span class="stat-value">{data.stats.images}</span>
     <div class="stat-footer">
       <span class="stat-meta">{formatBytes(data.stats.imageBytes)}</span>
-      <a href="/images" class="stat-link">Manage →</a>
+      <a href="/settings/images" class="stat-link">Manage →</a>
     </div>
   </div>
 

@@ -27,8 +27,8 @@
     {
       key: 'action:images',
       label: 'Images gallery',
-      meta: '/images',
-      href: '/images',
+      meta: '/settings/images',
+      href: '/settings/images',
       kind: 'images'
     },
     {

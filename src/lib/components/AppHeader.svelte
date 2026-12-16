@@ -1,6 +1,6 @@
 <script lang="ts">
   import { page } from '$app/state';
-  import { Image, LogOut, Plus, Settings } from '@lucide/svelte';
+  import { LogOut, Plus, Settings } from '@lucide/svelte';
   import Logo from './Logo.svelte';
 
   let pathname = $derived(page.url.pathname);
@@ -15,10 +15,6 @@
     <a href="/new" class="nav-item" aria-current={pathname === '/new' ? 'page' : undefined}>
       <Plus size={15} strokeWidth={2} aria-hidden="true" />
       <span>New</span>
-    </a>
-    <a href="/images" class="nav-item" aria-current={pathname === '/images' ? 'page' : undefined}>
-      <Image size={15} strokeWidth={1.85} aria-hidden="true" />
-      <span>Images</span>
     </a>
     <a
       href="/settings"
