@@ -31,10 +31,6 @@
         {data.renderCacheRows} <span class="cache-cap">/ {data.maxRows} max</span>
       </span>
     </div>
-    <div class="cache-row">
-      <span class="cache-label">Render version</span>
-      <code class="id-chip">{data.renderVersion}</code>
-    </div>
   </div>
 
   <div class="cache-actions">

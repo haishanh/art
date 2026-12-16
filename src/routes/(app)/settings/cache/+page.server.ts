@@ -1,6 +1,6 @@
 import { error, fail } from '@sveltejs/kit';
 import { getEnv } from '#lib/server/cf-env.ts';
-import { clearRenderCache, D1_CACHE_MAX_ROWS, RENDER_VERSION } from '#lib/server/markdown.ts';
+import { clearRenderCache, D1_CACHE_MAX_ROWS } from '#lib/server/markdown.ts';
 import type { Actions, PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async () => {
@@ -16,8 +16,7 @@ export const load: PageServerLoad = async () => {
 
   return {
     renderCacheRows: Number(row?.count ?? 0),
-    maxRows: D1_CACHE_MAX_ROWS,
-    renderVersion: RENDER_VERSION
+    maxRows: D1_CACHE_MAX_ROWS
   };
 };
 
