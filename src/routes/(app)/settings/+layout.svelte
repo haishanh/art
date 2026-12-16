@@ -1,6 +1,6 @@
 <script lang="ts">
   import { page } from '$app/state';
-  import { HardDrive, Image, Monitor, Share2 } from '@lucide/svelte';
+  import { BarChart3, Database, Image, Monitor, Share2 } from '@lucide/svelte';
   import type { Snippet } from 'svelte';
   import AppHeader from '#lib/components/AppHeader.svelte';
 
@@ -68,12 +68,20 @@
           <span>Images</span>
         </a>
         <a
-          href="/settings/storage"
+          href="/settings/stats"
           class="settings-nav-item"
-          aria-current={pathname === '/settings/storage' ? 'page' : undefined}
+          aria-current={pathname === '/settings/stats' ? 'page' : undefined}
         >
-          <HardDrive size={15} strokeWidth={1.9} aria-hidden="true" />
-          <span>Storage &amp; Cache</span>
+          <BarChart3 size={15} strokeWidth={1.9} aria-hidden="true" />
+          <span>Stats</span>
+        </a>
+        <a
+          href="/settings/cache"
+          class="settings-nav-item"
+          aria-current={pathname === '/settings/cache' ? 'page' : undefined}
+        >
+          <Database size={15} strokeWidth={1.9} aria-hidden="true" />
+          <span>Cache</span>
         </a>
       </nav>
     </aside>

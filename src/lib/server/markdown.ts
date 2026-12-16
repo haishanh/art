@@ -314,9 +314,9 @@ const markdownProcessorPlain = unified()
   .freeze();
 
 export const RENDER_VERSION = 'v2-client-shiki-pele';
+export const D1_CACHE_MAX_ROWS = 500;
 
 const MEMORY_CACHE_LIMIT = 64;
-const D1_CACHE_MAX_ROWS = 500;
 const memoryCache = new Map<string, RenderedMarkdown>();
 const textEncoder = new TextEncoder();
 
