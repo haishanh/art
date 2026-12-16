@@ -605,4 +605,117 @@ describe('/mcp markdown artifacts server', () => {
     const patched = JSON.parse(patchedRes.body.result.content[0].text);
     expect(patched.mermaid_warnings).toBeUndefined();
   });
+
+  it('supports list_tags, kind/has_more listing, patch append/prepend, revisions, active_shares, and HTML resource MIME', async () => {
+    await callMcp({
+      method: 'tools/call',
+      params: {
+        name: 'create_artifact',
+        arguments: {
+          id: 'ax-note',
+          title: 'AX Note',
+          content: 'Body',
+          tags: ['guide', 'mcp']
+        }
+      }
+    });
+    await callMcp({
+      method: 'tools/call',
+      params: {
+        name: 'create_artifact',
+        arguments: {
+          id: 'ax-demo',
+          title: 'AX Demo',
+          kind: 'html',
+          content: '<h1>Demo</h1>',
+          tags: ['guide']
+        }
+      }
+    });
+
+    // list_tags
+    const tagsRes = await callMcp({
+      method: 'tools/call',
+      params: { name: 'list_tags', arguments: {} }
+    });
+    const tagsData = JSON.parse(tagsRes.body.result.content[0].text);
+    expect(tagsData.tags).toEqual([
+      { tag: 'guide', count: 2 },
+      { tag: 'mcp', count: 1 }
+    ]);
+
+    // list_artifacts with kind filter and has_more
+    const htmlOnlyRes = await callMcp({
+      method: 'tools/call',
+      params: { name: 'list_artifacts', arguments: { kind: 'html' } }
+    });
+    const htmlOnly = JSON.parse(htmlOnlyRes.body.result.content[0].text);
+    expect(htmlOnly.count).toBe(1);
+    expect(htmlOnly.artifacts[0].id).toBe('ax-demo');
+    expect(htmlOnly.has_more).toBe(false);
+
+    const pagedRes = await callMcp({
+      method: 'tools/call',
+      params: { name: 'list_artifacts', arguments: { limit: 1 } }
+    });
+    expect(JSON.parse(pagedRes.body.result.content[0].text).has_more).toBe(true);
+
+    // patch_artifact prepend_text + append_text
+    await callMcp({
+      method: 'tools/call',
+      params: {
+        name: 'patch_artifact',
+        arguments: { id: 'ax-note', prepend_text: '## Top', append_text: '## Bottom' }
+      }
+    });
+    const afterPatchRes = await callMcp({
+      method: 'tools/call',
+      params: { name: 'get_artifact', arguments: { id: 'ax-note' } }
+    });
+    expect(JSON.parse(afterPatchRes.body.result.content[0].text).content).toBe(
+      '## Top\n\nBody\n\n## Bottom'
+    );
+
+    // list_revisions + restore_revision
+    const revListRes = await callMcp({
+      method: 'tools/call',
+      params: { name: 'list_revisions', arguments: { artifact_id: 'ax-note' } }
+    });
+    const revList = JSON.parse(revListRes.body.result.content[0].text);
+    expect(revList.count).toBe(1);
+
+    const restoreRes = await callMcp({
+      method: 'tools/call',
+      params: {
+        name: 'restore_revision',
+        arguments: { artifact_id: 'ax-note', revision_id: revList.revisions[0].id }
+      }
+    });
+    expect(restoreRes.body.result.isError).toBeUndefined();
+    const restoredGet = await callMcp({
+      method: 'tools/call',
+      params: { name: 'get_artifact', arguments: { id: 'ax-note' } }
+    });
+    expect(JSON.parse(restoredGet.body.result.content[0].text).content).toBe('Body');
+
+    // active_shares reported in get_artifact
+    await callMcp({
+      method: 'tools/call',
+      params: { name: 'create_share', arguments: { artifact_id: 'ax-note', token: 'ax-note-s' } }
+    });
+    const withShare = await callMcp({
+      method: 'tools/call',
+      params: { name: 'get_artifact', arguments: { id: 'ax-note', include_content: false } }
+    });
+    expect(JSON.parse(withShare.body.result.content[0].text).active_shares).toEqual([
+      { token: 'ax-note-s', url: 'http://localhost:5173/s/ax-note-s' }
+    ]);
+
+    // HTML resource returns text/html mimeType
+    const resourceRes = await callMcp({
+      method: 'resources/read',
+      params: { uri: 'artifact://ax-demo' }
+    });
+    expect(resourceRes.body.result.contents[0].mimeType).toBe('text/html');
+  });
 });

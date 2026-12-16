@@ -10,9 +10,12 @@ import {
   deleteImage,
   extractMarkdownHeadings,
   getArtifact,
+  listArtifactRevisions,
   listArtifacts,
   listImages,
+  listTags,
   patchArtifact,
+  restoreArtifactRevision,
   updateArtifact,
   uploadImage,
   uploadImageFromUrl,
@@ -38,7 +41,7 @@ export interface McpServerContext {
 
 function jsonResult(data: unknown) {
   return {
-    content: [{ type: 'text' as const, text: JSON.stringify(data, null, 2) }]
+    content: [{ type: 'text' as const, text: JSON.stringify(data) }]
   };
 }
 
@@ -50,14 +53,12 @@ function errorResult(message: string) {
 }
 
 const MCP_INSTRUCTIONS = [
-  'Markdown Artifacts server (Cloudflare D1 + R2).',
-  '- The artifact `title` is already rendered as the page <h1>; start `content` headings at `##` instead of repeating the title as `#`.',
-  '- Supported Markdown: GFM (tables, task lists, strikethrough, footnotes), GitHub callouts (`> [!NOTE]`, `TIP`, `IMPORTANT`, `WARNING`, `CAUTION`), KaTeX math (`$...$` and `$$...$$`), Shiki syntax highlighting, and Mermaid 12.1.0 diagrams (```mermaid, rendered by Pele).',
-  '- Available Mermaid diagram types: Flow/Process (`flowchart`, `sequenceDiagram`, `stateDiagram-v2`, `swimlane-beta`, `agentflow-beta`); Architecture/Systems (`architecture-beta`, `C4Context`/`C4Container`/`C4Component`, `block`, `classDiagram`, `erDiagram`, `eventmodeling`, `packet`, `treeView-beta`, `railroad-ebnf-beta`, `usecase-beta`); Data/Charts (`xychart`, `sankey`, `pie`, `quadrantChart`, `radar-beta`, `treemap-beta`, `venn-beta`); Planning/Strategy (`gantt`, `timeline`, `kanban`, `mindmap`, `journey`, `gitGraph`, `requirementDiagram`, `wardley-beta`, `cynefin-beta`, `ishikawa-beta`).',
-  '- Mermaid/Pele rules: Call `get_mermaid_syntax` before writing newer `-beta` or less-common diagram types for verified syntax. Labels support `<br>`, bold, and italic (no arbitrary HTML). Do not hardcode light/dark Mermaid themes — Pele inherits the site theme automatically. Check `mermaid_warnings` in write responses and fix any parse errors with `patch_artifact`.',
-  '- Standalone HTML artifacts: pass `kind: "html"` with self-contained HTML/CSS/JS (no external CDN requests — rendered in an offline-CSP sandboxed iframe). Use the injected theme CSS variables (`--bg`, `--text`, `--text-muted`, `--border`, `--border-subtle`, `--surface`, `--surface-subtle`, `--link`, `--code-bg`) so the presentation adapts automatically to the user\'s active light/dark theme.',
-  '- Prefer `patch_artifact` over `update_artifact` for incremental edits so you do not resend the entire document.',
-  '- Pass `upsert: true` to `create_artifact` when writing to a known slug that may already exist.'
+  'art — artifact store for Markdown and standalone HTML artifacts (Cloudflare D1 + R2).',
+  '- `title` is rendered as the page <h1>; start Markdown `content` headings at `##`.',
+  '- Markdown supports GFM, GitHub callouts (`> [!NOTE|TIP|IMPORTANT|WARNING|CAUTION]`), KaTeX math (`$...$` / `$$...$$`), Shiki syntax highlighting, and Mermaid 12.1.0 diagrams (rendered by Pele).',
+  '- Mermaid/Pele: call `get_mermaid_syntax` before writing newer `-beta` or uncommon diagram types. Labels support `<br>`, bold, and italic (no arbitrary HTML). Do not hardcode light/dark themes. Check `mermaid_warnings` in write responses and fix errors with `patch_artifact`.',
+  '- HTML artifacts (`kind: "html"`): self-contained HTML/CSS/JS only (no external CDN requests; offline-CSP sandboxed iframe). Use injected theme CSS vars (`--bg`, `--text`, `--text-muted`, `--border`, `--border-subtle`, `--surface`, `--surface-subtle`, `--link`, `--code-bg`).',
+  '- Prefer `patch_artifact` (including `append_text`/`prepend_text`) over `update_artifact` for incremental edits. Use `upsert: true` on `create_artifact` for known slugs. Call `list_tags` to match existing tags.'
 ].join('\n');
 
 function artifactUrl(origin: string, id: string) {
@@ -96,9 +97,9 @@ export function createMcpServer({ db, images, origin }: McpServerContext): McpSe
   server.registerTool(
     'list_artifacts',
     {
-      title: 'List Markdown Artifacts',
+      title: 'List Artifacts',
       description:
-        'List markdown artifacts stored in D1, with optional full-text search query and exact tag filter.',
+        'List artifacts stored in D1, with optional full-text search query, exact tag, kind, and pinned filters.',
       annotations: {
         readOnlyHint: true,
         idempotentHint: true,
@@ -110,6 +111,10 @@ export function createMcpServer({ db, images, origin }: McpServerContext): McpSe
           .optional()
           .describe('Search query across title, content, and tags (FTS5 with substring fallback)'),
         tag: z.string().optional().describe('Filter artifacts by exact tag'),
+        kind: z
+          .enum(ARTIFACT_KINDS)
+          .optional()
+          .describe('Filter by format ("markdown" or "html")'),
         pinned: z
           .boolean()
           .optional()
@@ -125,20 +130,42 @@ export function createMcpServer({ db, images, origin }: McpServerContext): McpSe
       }
     },
     async (args) => {
-      const artifacts = await listArtifacts(db, args);
+      const requestedLimit = Math.min(Math.max(args.limit ?? 50, 1), 200);
+      const fetched = await listArtifacts(db, { ...args, limit: requestedLimit + 1 });
+      const has_more = fetched.length > requestedLimit;
+      const artifacts = has_more ? fetched.slice(0, requestedLimit) : fetched;
       return jsonResult({
         artifacts: artifacts.map((a) => ({ ...a, ...artifactUrl(origin, a.id) })),
-        count: artifacts.length
+        count: artifacts.length,
+        has_more
       });
+    }
+  );
+
+  server.registerTool(
+    'list_tags',
+    {
+      title: 'List Tags',
+      description: 'List all tags currently used across artifacts with usage counts.',
+      annotations: {
+        readOnlyHint: true,
+        idempotentHint: true,
+        openWorldHint: false
+      },
+      inputSchema: {}
+    },
+    async () => {
+      const tags = await listTags(db);
+      return jsonResult({ tags, count: tags.length });
     }
   );
 
   server.registerTool(
     'get_artifact',
     {
-      title: 'Get Markdown Artifact',
+      title: 'Get Artifact',
       description:
-        'Retrieve a markdown artifact, headings outline, line count, and linked images by id. Supports metadata-only reads (`include_content: false`) or 1-based line slicing (`start_line` / `end_line`).',
+        'Retrieve an artifact, headings outline, line count, linked images, and active shares by id. Supports metadata-only reads (`include_content: false`) or 1-based line slicing (`start_line` / `end_line`).',
       annotations: {
         readOnlyHint: true,
         idempotentHint: true,
@@ -150,7 +177,7 @@ export function createMcpServer({ db, images, origin }: McpServerContext): McpSe
           .boolean()
           .optional()
           .describe(
-            'Include markdown content in response (default true; set false for metadata + headings only)'
+            'Include content in response (default true; set false for metadata + headings only)'
           ),
         start_line: z
           .number()
@@ -171,17 +198,22 @@ export function createMcpServer({ db, images, origin }: McpServerContext): McpSe
       if (!artifact) {
         return errorResult(`Artifact "${id}" not found.`);
       }
-      const linkedImages = await listImages(db, origin, { artifact_id: id });
+      const [linkedImages, shares] = await Promise.all([
+        listImages(db, origin, { artifact_id: id }),
+        listShares(db, origin, { artifactId: id })
+      ]);
       const lines = artifact.content.length === 0 ? [] : artifact.content.split(/\r?\n/);
-      const headings = extractMarkdownHeadings(artifact.content);
+      const headings = artifact.kind === 'markdown' ? extractMarkdownHeadings(artifact.content) : [];
       const { content: fullContent, ...metadata } = artifact;
+      const active_shares = shares.map((s) => ({ token: s.token, url: s.url }));
       const base = {
         ...metadata,
         ...artifactUrl(origin, artifact.id),
         content_length: fullContent.length,
         line_count: lines.length,
         headings,
-        images: linkedImages
+        images: linkedImages,
+        ...(active_shares.length > 0 ? { active_shares } : {})
       };
 
       if (include_content === false) {
@@ -212,9 +244,9 @@ export function createMcpServer({ db, images, origin }: McpServerContext): McpSe
   server.registerTool(
     'create_artifact',
     {
-      title: 'Create Markdown Artifact',
+      title: 'Create Artifact',
       description:
-        'Create and store a new markdown artifact in D1 (or update in place when `upsert: true`). Returns compact metadata and viewer URL without echoing content.',
+        'Create and store a new Markdown or HTML artifact in D1 (or update in place when `upsert: true`). Returns compact metadata and viewer URL without echoing content.',
       annotations: {
         readOnlyHint: false,
         destructiveHint: false,
@@ -273,9 +305,9 @@ export function createMcpServer({ db, images, origin }: McpServerContext): McpSe
   server.registerTool(
     'update_artifact',
     {
-      title: 'Update Markdown Artifact',
+      title: 'Update Artifact',
       description:
-        'Replace title, content, and/or tags of an existing markdown artifact by ID. Prefer `patch_artifact` for small content edits.',
+        'Replace title, content, kind, tags, and/or pinned state of an existing artifact by ID. Prefer `patch_artifact` for small content edits.',
       annotations: {
         readOnlyHint: false,
         destructiveHint: false,
@@ -303,9 +335,9 @@ export function createMcpServer({ db, images, origin }: McpServerContext): McpSe
   server.registerTool(
     'patch_artifact',
     {
-      title: 'Patch Markdown Artifact',
+      title: 'Patch Artifact',
       description:
-        'Apply one or more atomic search-and-replace edits and/or metadata updates (title, tags, pinned) to a markdown artifact without resending the entire document.',
+        'Apply atomic search-and-replace edits, `prepend_text`, `append_text`, and/or metadata updates (title, tags, pinned) without resending the entire document.',
       annotations: {
         readOnlyHint: false,
         destructiveHint: false,
@@ -327,9 +359,15 @@ export function createMcpServer({ db, images, origin }: McpServerContext): McpSe
             })
           )
           .optional()
-          .describe(
-            'Ordered list of search-and-replace edits applied atomically (optional if updating title, tags, or pinned)'
-          ),
+          .describe('Ordered list of search-and-replace edits applied atomically'),
+        prepend_text: z
+          .string()
+          .optional()
+          .describe('Optional text to prepend to the start of content'),
+        append_text: z
+          .string()
+          .optional()
+          .describe('Optional text to append to the end of content'),
         title: z.string().min(1).optional().describe('Optional updated title'),
         tags: z.array(z.string()).optional().describe('Optional replacement list of tags'),
         pinned: z.boolean().optional().describe('Optional pin/unpin toggle'),
@@ -341,16 +379,18 @@ export function createMcpServer({ db, images, origin }: McpServerContext): McpSe
           )
       }
     },
-    async ({ id, edits, title, tags, pinned, expected_updated_at }) => {
+    async ({ id, edits, prepend_text, append_text, title, tags, pinned, expected_updated_at }) => {
       try {
         const result = await patchArtifact(db, id, edits ?? [], {
           expected_updated_at,
           title,
           tags,
-          pinned
+          pinned,
+          prepend_text,
+          append_text
         });
         let mermaidWarnings: ReturnType<typeof validateMermaidBlocks> = [];
-        if (edits && edits.length > 0) {
+        if ((edits && edits.length > 0) || prepend_text || append_text) {
           const updated = await getArtifact(db, result.id);
           if (updated && updated.kind === 'markdown') {
             mermaidWarnings = validateMermaidBlocks(updated.content);
@@ -368,11 +408,69 @@ export function createMcpServer({ db, images, origin }: McpServerContext): McpSe
   );
 
   server.registerTool(
+    'list_revisions',
+    {
+      title: 'List Artifact Revisions',
+      description: 'List saved revision history entries for an artifact (newest first).',
+      annotations: {
+        readOnlyHint: true,
+        idempotentHint: true,
+        openWorldHint: false
+      },
+      inputSchema: {
+        artifact_id: z.string().min(1).describe('Artifact ID'),
+        limit: z
+          .number()
+          .int()
+          .min(1)
+          .max(100)
+          .optional()
+          .describe('Max number of revisions (default 30)')
+      }
+    },
+    async ({ artifact_id, limit }) => {
+      const artifact = await getArtifact(db, artifact_id);
+      if (!artifact) {
+        return errorResult(`Artifact "${artifact_id}" not found.`);
+      }
+      const revisions = await listArtifactRevisions(db, artifact_id, limit ?? 30);
+      return jsonResult({ artifact_id, revisions, count: revisions.length });
+    }
+  );
+
+  server.registerTool(
+    'restore_revision',
+    {
+      title: 'Restore Artifact Revision',
+      description:
+        'Restore an artifact to a previous revision by revision ID (automatically snapshots the current state first).',
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        openWorldHint: false
+      },
+      inputSchema: {
+        artifact_id: z.string().min(1).describe('Artifact ID'),
+        revision_id: z.number().int().positive().describe('Revision ID from `list_revisions`')
+      }
+    },
+    async ({ artifact_id, revision_id }) => {
+      const restored = await restoreArtifactRevision(db, artifact_id, revision_id);
+      if (!restored) {
+        return errorResult(`Revision #${revision_id} for artifact "${artifact_id}" not found.`);
+      }
+      return jsonResult({
+        ...artifactWriteSummary(origin, restored),
+        restored_revision_id: revision_id
+      });
+    }
+  );
+
+  server.registerTool(
     'delete_artifact',
     {
-      title: 'Delete Markdown Artifact',
-      description:
-        'Delete a markdown artifact from D1 (optionally also deleting linked R2 images).',
+      title: 'Delete Artifact',
+      description: 'Delete an artifact from D1 (optionally also deleting linked R2 images).',
       annotations: {
         readOnlyHint: false,
         destructiveHint: true,
@@ -529,7 +627,7 @@ export function createMcpServer({ db, images, origin }: McpServerContext): McpSe
     {
       title: 'Cleanup Orphan Images',
       description:
-        'Find and optionally delete R2 images that are not linked to or referenced in any markdown artifact.',
+        'Find and optionally delete R2 images that are not linked to or referenced in any artifact.',
       annotations: {
         readOnlyHint: false,
         destructiveHint: true,
@@ -664,7 +762,7 @@ export function createMcpServer({ db, images, origin }: McpServerContext): McpSe
     {
       title: 'Get Mermaid/Pele Syntax Reference',
       description:
-        'Look up verified Pele-compatible Mermaid 12.1.0 syntax examples for newer or less-common diagram types (e.g. architecture-beta, agentflow-beta, swimlane-beta, radar-beta, treemap-beta, venn-beta, wardley-beta, cynefin-beta, ishikawa-beta, eventmodeling, railroad-ebnf-beta, treeView-beta, usecase-beta, sankey, xychart, kanban, packet, block, c4, quadrantChart, timeline). Omit `type` to list all available templates.',
+        'Look up verified Pele-compatible Mermaid 12.1.0 syntax examples for newer `-beta` or uncommon diagram types. Omit `type` to list all available templates.',
       annotations: {
         readOnlyHint: true,
         idempotentHint: true,
@@ -712,15 +810,14 @@ export function createMcpServer({ db, images, origin }: McpServerContext): McpSe
           resources: artifacts.map((a) => ({
             uri: `artifact://${encodeURIComponent(a.id)}`,
             name: a.title,
-            mimeType: 'text/markdown'
+            mimeType: a.kind === 'html' ? 'text/html' : 'text/markdown'
           }))
         };
       }
     }),
     {
-      title: 'Markdown Artifact',
-      description: 'Read a markdown artifact by ID.',
-      mimeType: 'text/markdown'
+      title: 'Artifact',
+      description: 'Read a Markdown or HTML artifact by ID.'
     },
     async (uri, { id }) => {
       const artifactId = Array.isArray(id) ? id[0] : id;
@@ -732,7 +829,7 @@ export function createMcpServer({ db, images, origin }: McpServerContext): McpSe
         contents: [
           {
             uri: uri.href,
-            mimeType: 'text/markdown',
+            mimeType: artifact.kind === 'html' ? 'text/html' : 'text/markdown',
             text: artifact.content
           }
         ]

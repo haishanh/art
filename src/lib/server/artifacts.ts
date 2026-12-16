@@ -273,7 +273,12 @@ function decodeBase64(base64: string): Uint8Array {
   return bytes;
 }
 
-function buildArtifactFilter(options: { query?: string; tag?: string; pinned?: boolean }): {
+function buildArtifactFilter(options: {
+  query?: string;
+  tag?: string;
+  pinned?: boolean;
+  kind?: ArtifactKind;
+}): {
   isFts: boolean;
   fromClause: string;
   whereClause: string;
@@ -295,6 +300,11 @@ function buildArtifactFilter(options: { query?: string; tag?: string; pinned?: b
     if (options.pinned !== undefined) {
       conditions.push('a.pinned = ?');
       params.push(options.pinned ? 1 : 0);
+    }
+
+    if (options.kind !== undefined) {
+      conditions.push('a.kind = ?');
+      params.push(options.kind);
     }
 
     return {
@@ -324,6 +334,11 @@ function buildArtifactFilter(options: { query?: string; tag?: string; pinned?: b
     params.push(options.pinned ? 1 : 0);
   }
 
+  if (options.kind !== undefined) {
+    conditions.push('a.kind = ?');
+    params.push(options.kind);
+  }
+
   return {
     isFts: false,
     fromClause: 'artifacts a',
@@ -334,9 +349,16 @@ function buildArtifactFilter(options: { query?: string; tag?: string; pinned?: b
 
 export async function listArtifacts(
   db: D1Database,
-  options: { query?: string; tag?: string; pinned?: boolean; limit?: number; offset?: number } = {}
+  options: {
+    query?: string;
+    tag?: string;
+    pinned?: boolean;
+    kind?: ArtifactKind;
+    limit?: number;
+    offset?: number;
+  } = {}
 ): Promise<ArtifactSummary[]> {
-  const limit = Math.min(Math.max(options.limit ?? 50, 1), 200);
+  const limit = Math.min(Math.max(options.limit ?? 50, 1), 201);
   const offset = Math.max(options.offset ?? 0, 0);
   const filter = buildArtifactFilter(options);
 
@@ -375,7 +397,7 @@ export async function listArtifacts(
 
 export async function countArtifacts(
   db: D1Database,
-  options: { query?: string; tag?: string; pinned?: boolean } = {}
+  options: { query?: string; tag?: string; pinned?: boolean; kind?: ArtifactKind } = {}
 ): Promise<number> {
   const filter = buildArtifactFilter(options);
   const row = await db
@@ -384,6 +406,19 @@ export async function countArtifacts(
     .first<{ count: number }>();
 
   return Number(row?.count ?? 0);
+}
+
+export async function listTags(db: D1Database): Promise<Array<{ tag: string; count: number }>> {
+  const { results } = await db
+    .prepare(
+      `SELECT value AS tag, COUNT(*) AS count
+       FROM artifacts, json_each(artifacts.tags)
+       GROUP BY value
+       ORDER BY count DESC, tag ASC`
+    )
+    .all<{ tag: string; count: number }>();
+
+  return results.map((row) => ({ tag: row.tag, count: Number(row.count) }));
 }
 
 export async function getArtifact(db: D1Database, id: string): Promise<Artifact | null> {
@@ -561,12 +596,18 @@ export async function patchArtifact(
     title?: string;
     tags?: string[];
     pinned?: boolean;
+    prepend_text?: string;
+    append_text?: string;
   } = {}
 ): Promise<PatchArtifactResult> {
+  const hasPrepend = Boolean(options.prepend_text);
+  const hasAppend = Boolean(options.append_text);
   const hasMetadataUpdate =
     options.title !== undefined || options.tags !== undefined || options.pinned !== undefined;
-  if (edits.length === 0 && !hasMetadataUpdate) {
-    throw new Error('At least one edit or metadata update (title, tags, pinned) is required.');
+  if (edits.length === 0 && !hasPrepend && !hasAppend && !hasMetadataUpdate) {
+    throw new Error(
+      'At least one edit, prepend_text, append_text, or metadata update (title, tags, pinned) is required.'
+    );
   }
 
   const existing = await getArtifact(db, id);
@@ -607,6 +648,24 @@ export async function patchArtifact(
       content = content.slice(0, idx) + new_text + content.slice(idx + old_text.length);
       total_replacements += 1;
     }
+  }
+
+  if (options.prepend_text) {
+    const sep =
+      content.length === 0 || options.prepend_text.endsWith('\n') || content.startsWith('\n')
+        ? ''
+        : '\n\n';
+    content = `${options.prepend_text}${sep}${content}`;
+    total_replacements += 1;
+  }
+
+  if (options.append_text) {
+    const sep =
+      content.length === 0 || content.endsWith('\n') || options.append_text.startsWith('\n')
+        ? ''
+        : '\n\n';
+    content = `${content}${sep}${options.append_text}`;
+    total_replacements += 1;
   }
 
   const title = options.title ?? existing.title;
