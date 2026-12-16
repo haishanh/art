@@ -220,7 +220,7 @@
     return (container) => {
       const cleanups: Array<() => void> = [];
 
-      const codeBlocks = container.querySelectorAll('pre');
+      const codeBlocks = container.querySelectorAll('pre:not(.mermaid-fallback)');
       for (const pre of codeBlocks) {
         const wrapper = document.createElement('div');
         wrapper.className = 'code-block';
@@ -292,7 +292,8 @@
         }
       };
 
-      for (const diagram of container.querySelectorAll('.mermaid-diagram')) {
+      const mermaidDiagrams = container.querySelectorAll('.mermaid-diagram');
+      for (const diagram of mermaidDiagrams) {
         if (!(diagram instanceof HTMLElement)) continue;
         const source = diagram.getAttribute('data-mermaid-source') ?? '';
         const actionsInstance = mount(MermaidActions, {
@@ -306,6 +307,14 @@
         cleanups.push(() => {
           unmount(actionsInstance);
         });
+      }
+
+      if (mermaidDiagrams.length > 0) {
+        const mermaidController = new AbortController();
+        void import('../client-mermaid.ts').then(({ renderMermaidDiagrams }) =>
+          renderMermaidDiagrams(container, mermaidController.signal)
+        );
+        cleanups.push(() => mermaidController.abort());
       }
 
       const zoomables = container.querySelectorAll('img:not(a img), .mermaid-diagram');

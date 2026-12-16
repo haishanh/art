@@ -6,7 +6,6 @@ import remarkRehype from 'remark-rehype';
 import rehypeSanitize from 'rehype-sanitize';
 import katex from 'katex';
 import rehypeStringify from 'rehype-stringify';
-import { render as renderPele } from 'pele';
 
 export interface TocItem {
   id: string;
@@ -240,10 +239,8 @@ function rehypeKatexDirect() {
   };
 }
 
-function rehypeMermaidPele() {
+function rehypeMermaidPlaceholder() {
   return () => (tree: HastNode) => {
-    let diagramIndex = 0;
-
     function walk(node: HastNode) {
       if (!node.children) return;
 
@@ -261,21 +258,18 @@ function rehypeMermaidPele() {
           ) {
             const source = extractText(codeNode).trim();
             if (source) {
-              try {
-                const { svg } = renderPele(source, { idPrefix: `pele-d${++diagramIndex}-` });
-                node.children[i] = {
-                  type: 'element',
-                  tagName: 'div',
-                  properties: {
-                    className: ['mermaid-diagram'],
-                    dataMermaidSource: source
-                  },
-                  children: [{ type: 'raw', value: svg }]
-                };
-                continue;
-              } catch {
-                // Fall back to regular code block if Mermaid syntax is invalid
-              }
+              child.properties ??= {};
+              child.properties.className = ['mermaid-fallback'];
+              node.children[i] = {
+                type: 'element',
+                tagName: 'div',
+                properties: {
+                  className: ['mermaid-diagram'],
+                  dataMermaidSource: source
+                },
+                children: [child]
+              };
+              continue;
             }
           }
         }
@@ -297,7 +291,7 @@ const markdownProcessor = unified()
   .use(rehypeExtractToc())
   .use(rehypeKatexDirect())
   .use(rehypeGithubCallouts())
-  .use(rehypeMermaidPele())
+  .use(rehypeMermaidPlaceholder())
   .use(rehypeStringify, { allowDangerousHtml: true })
   .freeze();
 

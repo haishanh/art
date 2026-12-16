@@ -96,7 +96,7 @@ describe('mermaid-syntax', () => {
     expect(warnings[0].message.length).toBeGreaterThan(0);
   });
 
-  it('renderMarkdown uses distinct idPrefixes across multiple Mermaid diagrams', async () => {
+  it('renderMarkdown emits mermaid-diagram placeholders with data-mermaid-source', async () => {
     const md = [
       '```mermaid',
       'sankey',
@@ -110,7 +110,9 @@ describe('mermaid-syntax', () => {
     ].join('\n');
 
     const { html } = await renderMarkdown(md);
-    expect(html).toContain('pele-d1-');
-    expect(html).toContain('pele-d2-');
+    expect(html).toContain('class="mermaid-diagram"');
+    expect(html).toContain('data-mermaid-source="sankey\nA,B,10"');
+    expect(html).toContain('data-mermaid-source="sankey\nC,D,20"');
+    expect(html).toContain('class="mermaid-fallback"');
   });
 });

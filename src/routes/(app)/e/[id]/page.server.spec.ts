@@ -86,8 +86,8 @@ describe('/e/[id] page server load', () => {
     expect(result.html).toContain('<pre><code class="language-ts">');
     expect(result.html).toContain('plain fallback');
     expect(result.html).toContain('class="mermaid-diagram"');
-    expect(result.html).toContain('<svg ');
-    expect(result.html).toContain('class="pele ');
+    expect(result.html).toContain('data-mermaid-source=');
+    expect(result.html).toContain('class="mermaid-fallback"');
     expect(result.html).toContain('class="callout callout-warning"');
     expect(result.html).toContain('<p class="callout-title"><span class="callout-icon"><svg');
     expect(result.html).toContain('</span>Warning</p>');
