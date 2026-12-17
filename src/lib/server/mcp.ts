@@ -21,6 +21,7 @@ import {
   uploadImageFromUrl,
   upsertArtifact
 } from './artifacts.ts';
+import { createImageUploadToken } from './image-uploads.ts';
 import {
   getMermaidSyntaxCatalog,
   lookupMermaidSyntax,
@@ -495,11 +496,58 @@ export function createMcpServer({ db, images, origin }: McpServerContext): McpSe
   );
 
   server.registerTool(
+    'create_image_upload',
+    {
+      title: 'Create Image Upload URL',
+      description:
+        'Mint a single-use, short-lived (5 min) HTTP PUT upload URL for uploading a local image file directly (e.g. via curl --data-binary). Prefer this over `upload_image(data_base64)` for local files larger than a few KB so you do not have to pass base64 through tool arguments. The PUT response returns the image key, path, url, and ready-to-use markdown snippet.',
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        openWorldHint: false
+      },
+      inputSchema: {
+        content_type: z
+          .enum(ALLOWED_IMAGE_TYPES)
+          .describe('Image MIME type of the file you will upload'),
+        filename: z.string().optional().describe('Original filename or alt label'),
+        artifact_id: z
+          .string()
+          .optional()
+          .describe('Optional artifact ID to associate this image with')
+      }
+    },
+    async ({ content_type, filename, artifact_id }) => {
+      try {
+        const grant = await createImageUploadToken(db, origin, {
+          content_type,
+          filename,
+          artifact_id
+        });
+        return jsonResult({
+          upload_url: grant.upload_url,
+          method: grant.method,
+          content_type: grant.content_type,
+          filename: grant.filename,
+          artifact_id: grant.artifact_id,
+          expires_at: grant.expires_at,
+          max_bytes: grant.max_bytes,
+          curl_command: grant.curl_command
+        });
+      } catch (err) {
+        return errorResult(
+          err instanceof Error ? err.message : 'Failed to create image upload URL.'
+        );
+      }
+    }
+  );
+
+  server.registerTool(
     'upload_image',
     {
       title: 'Upload Image',
       description:
-        'Upload an image to the private R2 bucket (from `data_base64` or by fetching a remote `source_url`) and return a URL served through this server for embedding in markdown.',
+        'Upload an image to the private R2 bucket (from `data_base64` or by fetching a remote `source_url`) and return a URL served through this server for embedding in markdown. For local files larger than a few KB, prefer `create_image_upload` instead of `data_base64`.',
       annotations: {
         readOnlyHint: false,
         destructiveHint: false,

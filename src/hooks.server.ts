@@ -42,6 +42,7 @@ function isSessionExemptPath(pathname: string): boolean {
   return (
     pathname === '/mcp' ||
     pathname.startsWith('/mcp/') ||
+    pathname.startsWith('/api/images/upload/') ||
     pathname.startsWith('/.well-known/') ||
     pathname === '/oauth/register' ||
     pathname === '/oauth/token' ||
@@ -53,6 +54,7 @@ function isCsrfExemptPath(pathname: string): boolean {
   return (
     pathname === '/mcp' ||
     pathname.startsWith('/mcp/') ||
+    pathname.startsWith('/api/images/upload/') ||
     pathname === '/oauth/register' ||
     pathname === '/oauth/token' ||
     pathname === '/oauth/revoke'
@@ -147,13 +149,15 @@ export const handle: Handle = async ({ event, resolve }) => {
       }
       event.locals.authenticated = true;
     }
-  } else if (pathname.startsWith('/api/')) {
+  } else if (pathname.startsWith('/api/') && !pathname.startsWith('/api/images/upload/')) {
     if (!hasSession) {
       return new Response(JSON.stringify({ error: 'Unauthorized' }), {
         status: 401,
         headers: { 'content-type': 'application/json' }
       });
     }
+  } else if (pathname.startsWith('/api/images/upload/')) {
+    // Authenticated by the single-use upload token inside the route handler.
   } else if (pathname === '/oauth/authorize') {
     if (!hasSession) {
       const next = encodeURIComponent(pathname + url.search);
