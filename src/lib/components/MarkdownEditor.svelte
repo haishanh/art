@@ -230,7 +230,8 @@
 
   textarea:focus {
     outline: none;
-    border-color: var(--border-quote);
+    border-color: var(--link);
+    box-shadow: 0 0 0 2px var(--focus-ring);
     background: var(--bg);
   }
 

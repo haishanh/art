@@ -61,6 +61,5 @@
     color: var(--text);
     border-color: var(--border-quote);
     background: var(--surface);
-    outline: none;
   }
 </style>

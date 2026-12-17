@@ -149,7 +149,6 @@
   .settings-nav-item:focus-visible {
     color: var(--text);
     background: var(--surface-subtle);
-    outline: none;
   }
 
   .settings-nav-item[aria-current='page'] {

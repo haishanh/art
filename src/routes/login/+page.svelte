@@ -77,8 +77,9 @@
   }
 
   .field input:focus {
-    outline: 2px solid var(--link);
-    outline-offset: 1px;
+    outline: none;
+    border-color: var(--link);
+    box-shadow: 0 0 0 2px var(--focus-ring);
   }
 
   .error {

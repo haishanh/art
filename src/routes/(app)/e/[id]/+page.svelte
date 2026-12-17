@@ -562,7 +562,6 @@
     color: var(--text);
     border-color: var(--border);
     background: var(--surface-subtle);
-    outline: none;
   }
 
   .icon-action.copied {
@@ -630,7 +629,6 @@
   :global(.art-select-trigger:hover),
   :global(.art-select-trigger:focus-visible) {
     border-color: var(--border-quote);
-    outline: none;
   }
 
   :global(.art-select-content) {
@@ -717,11 +715,14 @@
     font: inherit;
     font-size: 0.8rem;
     outline: none;
-    transition: border-color 120ms ease;
+    transition:
+      border-color 120ms ease,
+      box-shadow 120ms ease;
   }
 
   .share-note-input:focus {
-    border-color: var(--border-quote);
+    border-color: var(--link);
+    box-shadow: 0 0 0 2px var(--focus-ring);
   }
 
   .share-note-input::placeholder {
@@ -743,11 +744,14 @@
     border-radius: 0.5rem;
     background: var(--surface-subtle);
     overflow: hidden;
-    transition: border-color 120ms ease;
+    transition:
+      border-color 120ms ease,
+      box-shadow 120ms ease;
   }
 
   .share-custom-link-wrap:focus-within {
-    border-color: var(--border-quote);
+    border-color: var(--link);
+    box-shadow: 0 0 0 2px var(--focus-ring);
   }
 
   .share-link-prefix {

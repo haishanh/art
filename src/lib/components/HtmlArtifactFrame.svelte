@@ -486,7 +486,6 @@ ${bridgeScript}
     color: var(--text);
     border-color: var(--border-quote);
     background: var(--surface);
-    outline: none;
   }
 
   .html-stage {
@@ -608,7 +607,6 @@ ${bridgeScript}
   :global(.art-html-modal-close:focus-visible) {
     color: var(--text);
     background: var(--surface);
-    outline: none;
   }
 
   .art-html-modal-iframe {

@@ -179,7 +179,6 @@
   :global(.table-action-btn:focus-visible) {
     color: var(--text);
     background: var(--surface);
-    outline: none;
   }
 
   :global(.table-action-btn.copied) {

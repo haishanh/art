@@ -323,7 +323,6 @@
     color: var(--text);
     border-color: var(--border-quote);
     background: var(--surface);
-    outline: none;
   }
 
   :global(.art-settings-overlay) {
@@ -405,7 +404,6 @@
   :global(.art-settings-nav-item:focus-visible) {
     color: var(--text);
     background: var(--surface-subtle);
-    outline: none;
   }
 
   :global(.art-settings-nav-item[data-state='active']) {
@@ -459,7 +457,6 @@
   :global(.art-settings-close:focus-visible) {
     color: var(--text);
     background: var(--surface);
-    outline: none;
   }
 
   :global(.art-settings-body) {
@@ -577,7 +574,7 @@
   }
 
   :global(.art-width-card:focus-visible) .art-width-preview {
-    box-shadow: 0 0 0 2.5px var(--link);
+    box-shadow: 0 0 0 2px var(--link);
   }
 
   :global(.art-width-card[data-state='checked']) .art-width-preview {
@@ -648,7 +645,7 @@
   }
 
   :global(.art-font-card:focus-visible) {
-    box-shadow: 0 0 0 2.5px var(--link);
+    box-shadow: 0 0 0 2px var(--link);
   }
 
   :global(.art-font-card[data-state='checked']) {
@@ -716,7 +713,6 @@
   :global(.art-select-trigger:focus-visible) {
     border-color: var(--border-quote);
     background: var(--surface);
-    outline: none;
   }
 
   :global([data-bits-floating-content-wrapper]:has(.art-select-content)) {
@@ -801,7 +797,6 @@
 
   :global(.art-mode-tab:focus-visible) {
     color: var(--text);
-    outline: none;
   }
 
   :global(.art-mode-tab[data-state='active']) {
@@ -862,7 +857,7 @@
   }
 
   :global(.art-theme-card:focus-visible) .art-theme-swatch {
-    box-shadow: 0 0 0 2.5px var(--link);
+    box-shadow: 0 0 0 2px var(--link);
   }
 
   :global(.art-theme-card[data-state='checked']) .art-theme-swatch {

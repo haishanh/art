@@ -2,6 +2,7 @@
   color-scheme: light dark;
   --article-max-width: 860px;
   --font-reading: 'Inter Variable', system-ui, sans-serif;
+  --focus-ring: color-mix(in srgb, var(--link) 24%, transparent);
   --bg: #ffffff;
   --text: #18181b;
   --text-muted: #71717a;
@@ -346,6 +347,12 @@ samp {
   --pele-accent: var(--link);
   --pele-font: 'Inter Variable', system-ui, sans-serif;
   --pele-radius: 6px;
+}
+
+/* Global keyboard focus ring */
+:focus-visible {
+  outline: 2px solid var(--link);
+  outline-offset: 2px;
 }
 
 @media print {

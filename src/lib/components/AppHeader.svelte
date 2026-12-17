@@ -68,8 +68,9 @@
     display: inline-flex;
     align-items: center;
     gap: 0.38rem;
-    padding: 0.25rem 0;
+    padding: 0.25rem 0.35rem;
     border: 0;
+    border-radius: 0.35rem;
     background: transparent;
     color: var(--text-muted);
     font: inherit;
