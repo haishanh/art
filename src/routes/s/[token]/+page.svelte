@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Check, Copy, Download } from '@lucide/svelte';
+  import { ArrowUpRight, Check, Copy, Download } from '@lucide/svelte';
   import ArticleLayout from '#lib/components/ArticleLayout.svelte';
   import LocalTime from '#lib/components/LocalTime.svelte';
   import Tooltip from '#lib/components/Tooltip.svelte';
@@ -47,6 +47,20 @@
   </div>
 
   <div class="snapshot-actions">
+    {#if data.sourceHref}
+      <Tooltip label="Open original artifact">
+        {#snippet trigger({ props })}
+          <a
+            {...props}
+            href={data.sourceHref}
+            class="icon-action"
+            aria-label="Open original artifact"
+          >
+            <ArrowUpRight size={15} strokeWidth={1.85} aria-hidden="true" />
+          </a>
+        {/snippet}
+      </Tooltip>
+    {/if}
     {#if data.share.kind === 'markdown'}
       <Tooltip label={copiedRaw ? 'Copied!' : 'Copy .md'}>
         {#snippet trigger({ props })}

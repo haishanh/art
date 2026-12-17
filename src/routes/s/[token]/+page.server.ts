@@ -72,6 +72,10 @@ export const load: PageServerLoad = async ({
       created_at: share.created_at,
       expires_at: share.expires_at
     },
+    sourceHref:
+      locals.authenticated && share.artifact_id
+        ? `/e/${encodeURIComponent(share.artifact_id)}`
+        : undefined,
     html: rendered.html,
     htmlArtifact: rendered.htmlArtifact,
     toc: rendered.toc
