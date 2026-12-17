@@ -333,10 +333,10 @@
   .error {
     margin: 0;
     padding: 0.65rem 0.85rem;
-    border: 1px solid rgba(239, 68, 68, 0.35);
+    border: 1px solid var(--danger-border);
     border-radius: 0.5rem;
-    background: rgba(239, 68, 68, 0.08);
-    color: #ef4444;
+    background: var(--danger-bg);
+    color: var(--danger);
     font-size: 0.875rem;
   }
 

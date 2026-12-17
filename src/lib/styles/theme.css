@@ -26,6 +26,12 @@
   --copy-text-hover: #1f2328;
   --copy-success: #1a7f37;
   --copy-success-border: rgba(26, 127, 55, 0.45);
+  --danger: #dc2626;
+  --danger-bg: rgba(220, 38, 38, 0.08);
+  --danger-border: rgba(220, 38, 38, 0.35);
+  --warning: #a16207;
+  --warning-bg: rgba(202, 138, 4, 0.12);
+  --warning-border: rgba(202, 138, 4, 0.35);
 }
 
 /* Named light themes (overridden by dark mode below when dark mode is active) */
@@ -128,6 +134,12 @@
     --copy-text-hover: #f0f6fc;
     --copy-success: #3fb950;
     --copy-success-border: rgba(63, 185, 80, 0.45);
+    --danger: #ef4444;
+    --danger-bg: rgba(239, 68, 68, 0.12);
+    --danger-border: rgba(239, 68, 68, 0.42);
+    --warning: #eab308;
+    --warning-bg: rgba(234, 179, 8, 0.12);
+    --warning-border: rgba(234, 179, 8, 0.38);
   }
 
   :root:not([data-theme='light'])[data-dark-theme='slate'] {
@@ -211,6 +223,12 @@
   --copy-text-hover: #f0f6fc;
   --copy-success: #3fb950;
   --copy-success-border: rgba(63, 185, 80, 0.45);
+  --danger: #ef4444;
+  --danger-bg: rgba(239, 68, 68, 0.12);
+  --danger-border: rgba(239, 68, 68, 0.42);
+  --warning: #eab308;
+  --warning-bg: rgba(234, 179, 8, 0.12);
+  --warning-border: rgba(234, 179, 8, 0.38);
 }
 
 :root[data-theme='dark'][data-dark-theme='slate'] {

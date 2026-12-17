@@ -169,7 +169,7 @@
 
   .art-alert-confirm {
     border: 1px solid transparent;
-    background: #ef4444;
+    background: var(--danger);
     color: #ffffff;
   }
 

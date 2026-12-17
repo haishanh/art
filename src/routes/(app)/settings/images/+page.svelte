@@ -201,8 +201,8 @@
     flex-shrink: 0;
     padding: 0.1rem 0.45rem;
     border-radius: 9999px;
-    background: rgba(239, 68, 68, 0.12);
-    color: #ef4444;
+    background: var(--danger-bg);
+    color: var(--danger);
     font-size: 0.7rem;
     font-weight: 600;
   }

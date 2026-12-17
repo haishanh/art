@@ -85,13 +85,13 @@
   .error {
     margin: 0;
     font-size: 0.85rem;
-    color: #ef4444;
+    color: var(--danger);
   }
 
   .primary-btn {
-    padding: 0.65rem 1rem;
+    padding: 0.65rem 1.15rem;
     border: 1px solid transparent;
-    border-radius: 0.5rem;
+    border-radius: 9999px;
     background: var(--text);
     color: var(--bg);
     font: inherit;

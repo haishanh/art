@@ -747,7 +747,7 @@
   :global(.art-lightbox-backdrop) {
     position: fixed;
     inset: 0;
-    z-index: 90;
+    z-index: 100;
     background: rgba(0, 0, 0, 0.76);
     backdrop-filter: blur(6px);
   }
@@ -757,7 +757,7 @@
     top: 50%;
     left: 50%;
     transform: translate(-50%, -50%);
-    z-index: 91;
+    z-index: 101;
     width: min(95vw, 1600px);
     height: 92vh;
     outline: none;

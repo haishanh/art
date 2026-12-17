@@ -497,9 +497,9 @@ ${bridgeScript}
     align-items: center;
     gap: 0.5rem;
     padding: 0.45rem 0.75rem;
-    border-bottom: 1px solid color-mix(in srgb, #ef4444 35%, var(--border));
-    background: color-mix(in srgb, #ef4444 10%, var(--bg));
-    color: #ef4444;
+    border-bottom: 1px solid var(--danger-border);
+    background: var(--danger-bg);
+    color: var(--danger);
     font-size: 0.78rem;
   }
 

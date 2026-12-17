@@ -220,8 +220,8 @@
   .primary-btn,
   .secondary-btn {
     flex: 1;
-    padding: 0.65rem 1rem;
-    border-radius: 0.5rem;
+    padding: 0.65rem 1.15rem;
+    border-radius: 9999px;
     font: inherit;
     font-weight: 500;
     cursor: pointer;
@@ -240,10 +240,13 @@
   .secondary-btn {
     border: 1px solid var(--border);
     background: var(--bg);
-    color: var(--text);
+    color: var(--text-muted);
   }
 
-  .secondary-btn:hover {
+  .secondary-btn:hover,
+  .secondary-btn:focus-visible {
+    color: var(--text);
+    border-color: var(--border-quote);
     background: var(--surface);
   }
 </style>

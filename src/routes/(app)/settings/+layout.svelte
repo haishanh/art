@@ -285,8 +285,8 @@
 
   .settings-main :global(.revoke-btn:hover),
   .settings-main :global(.revoke-btn:focus-visible) {
-    color: #ef4444;
-    border-color: rgba(239, 68, 68, 0.45);
+    color: var(--danger);
+    border-color: var(--danger-border);
     background: var(--surface-subtle);
   }
 

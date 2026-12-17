@@ -143,7 +143,7 @@
     position: fixed;
     bottom: 1rem;
     left: 1rem;
-    z-index: 50;
+    z-index: 40;
     display: flex;
     flex-direction: column;
     gap: 0.4rem;
@@ -170,8 +170,8 @@
   .floating-btn:hover,
   .floating-btn:focus-visible {
     color: var(--text);
-    border-color: var(--text-muted);
-    background: var(--surface-subtle);
+    border-color: var(--border-quote);
+    background: var(--surface);
   }
 
   @media (max-width: 980px) {

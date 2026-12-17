@@ -313,10 +313,10 @@
   .error {
     margin: 0;
     padding: 0.65rem 0.85rem;
-    border: 1px solid rgba(239, 68, 68, 0.35);
+    border: 1px solid var(--danger-border);
     border-radius: 0.5rem;
-    background: rgba(239, 68, 68, 0.08);
-    color: #ef4444;
+    background: var(--danger-bg);
+    color: var(--danger);
     font-size: 0.875rem;
   }
 
@@ -397,14 +397,14 @@
   }
 
   .danger-btn {
-    border: 1px solid rgba(239, 68, 68, 0.4);
+    border: 1px solid var(--danger-border);
     background: var(--bg);
-    color: #ef4444;
+    color: var(--danger);
   }
 
   .danger-btn:hover,
   .danger-btn:focus-visible {
-    background: rgba(239, 68, 68, 0.08);
-    border-color: #ef4444;
+    background: var(--danger-bg);
+    border-color: var(--danger);
   }
 </style>

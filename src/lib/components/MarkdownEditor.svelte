@@ -278,7 +278,7 @@
   }
 
   .upload-error {
-    color: #ef4444;
+    color: var(--danger);
   }
 
   :global(.editor-footer .spin) {

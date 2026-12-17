@@ -574,7 +574,7 @@
   }
 
   :global(.art-share-popover) {
-    z-index: 50;
+    z-index: 60;
     width: min(440px, calc(100vw - 2rem));
     padding: 1rem 1.1rem;
     border: 1px solid var(--border);
@@ -800,9 +800,9 @@
     margin-left: 0.3rem;
     padding: 0.05rem 0.4rem;
     border-radius: 9999px;
-    border: 1px solid color-mix(in srgb, #eab308 40%, var(--border));
-    background: color-mix(in srgb, #eab308 12%, transparent);
-    color: #eab308;
+    border: 1px solid var(--warning-border);
+    background: var(--warning-bg);
+    color: var(--warning);
     font-size: 0.68rem;
     font-weight: 500;
     vertical-align: middle;
@@ -841,7 +841,7 @@
 
   .share-error {
     margin: 0.75rem 0 0;
-    color: #ef4444;
+    color: var(--danger);
     font-size: 0.82rem;
   }
 
@@ -929,8 +929,8 @@
   }
 
   .share-revoke-btn:hover {
-    color: #ef4444;
-    border-color: rgba(239, 68, 68, 0.45);
+    color: var(--danger);
+    border-color: var(--danger-border);
   }
 
   .artifact-meta {

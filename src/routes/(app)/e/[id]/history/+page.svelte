@@ -239,10 +239,10 @@
   .error-banner {
     margin: 0 0 1.25rem;
     padding: 0.7rem 0.9rem;
-    border: 1px solid #ef4444;
+    border: 1px solid var(--danger-border);
     border-radius: 0.5rem;
-    background: color-mix(in srgb, #ef4444 10%, var(--bg));
-    color: #ef4444;
+    background: var(--danger-bg);
+    color: var(--danger);
     font-size: 0.875rem;
   }
 

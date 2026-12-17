@@ -221,7 +221,7 @@
   :global(.art-table-backdrop) {
     position: fixed;
     inset: 0;
-    z-index: 90;
+    z-index: 100;
     background: rgba(0, 0, 0, 0.72);
     backdrop-filter: blur(5px);
   }
@@ -231,7 +231,7 @@
     top: 50%;
     left: 50%;
     transform: translate(-50%, -50%);
-    z-index: 91;
+    z-index: 101;
     width: min(94vw, 1440px);
     max-height: 90vh;
     display: flex;
