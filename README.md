@@ -1,3 +1,5 @@
+<img width="2400" height="1452" alt="Screenshot of art" src="https://github.com/user-attachments/assets/884008d2-6c63-488f-bf06-621315bc38a9" />
+
 <img src="static/favicon.svg" alt="art" width="48" height="48" />
 
 > art - artifact store for you and your agents.
