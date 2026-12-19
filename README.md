@@ -4,6 +4,8 @@
 
 A personal, single-owner Markdown & HTML artifact store and Streamable HTTP **MCP server** built with SvelteKit and deployed on Cloudflare Workers (D1 + private R2).
 
+<img width="2400" height="1452" alt="Screenshot of art" src="https://github.com/user-attachments/assets/884008d2-6c63-488f-bf06-621315bc38a9" />
+
 ## Local Development
 
 1. Install dependencies and configure a local password:
