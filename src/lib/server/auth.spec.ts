@@ -180,12 +180,22 @@ describe('auth & OAuth 2.1', () => {
       } as unknown as Parameters<typeof handle>[0]['event'];
     }
 
+    const mcpPreflight = await handle({
+      event: makeEvent('https://art.hs.workers.dev/mcp', { method: 'OPTIONS' }),
+      resolve
+    });
+    expect(mcpPreflight.status).toBe(204);
+    expect(mcpPreflight.headers.get('access-control-allow-headers')?.split(', ')).toEqual(
+      expect.arrayContaining(['authorization', 'mcp-protocol-version', 'mcp-method', 'mcp-name'])
+    );
+
     // 1. Unauthenticated /mcp -> 401 with WWW-Authenticate resource_metadata
     const mcpUnauth = await handle({
       event: makeEvent('https://art.hs.workers.dev/mcp', { routeId: '/mcp' }),
       resolve
     });
     expect(mcpUnauth.status).toBe(401);
+    expect(mcpUnauth.headers.get('access-control-expose-headers')).toBe('www-authenticate');
     expect(mcpUnauth.headers.get('www-authenticate')).toContain(
       'resource_metadata="https://art.hs.workers.dev/.well-known/oauth-protected-resource/mcp"'
     );
@@ -294,6 +304,7 @@ describe('auth & OAuth 2.1', () => {
       resolve
     });
     expect(mcpAuth.status).toBe(200);
+    expect(mcpAuth.headers.get('access-control-allow-origin')).toBe('*');
   });
 
   it('rate limits repeated login failures with exponential backoff and resets on success', async () => {

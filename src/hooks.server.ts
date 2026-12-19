@@ -74,6 +74,7 @@ function isFormContentType(contentType: string | null): boolean {
 export const handle: Handle = async ({ event, resolve }) => {
   const { url, cookies, request } = event;
   const pathname = url.pathname;
+  const isMcpPath = pathname === '/mcp' || pathname.startsWith('/mcp/');
 
   if (
     !isCsrfExemptPath(pathname) &&
@@ -108,13 +109,13 @@ export const handle: Handle = async ({ event, resolve }) => {
   const hasSession = db && sessionToken ? await validateSession(db, sessionToken) : false;
   event.locals.authenticated = hasSession;
 
-  if (pathname === '/mcp' || pathname.startsWith('/mcp/')) {
+  if (isMcpPath) {
     if (request.method === 'OPTIONS') {
       return new Response(null, {
         status: 204,
         headers: corsHeaders(
           'GET, POST, DELETE, OPTIONS',
-          'content-type, accept, authorization, mcp-session-id'
+          'content-type, accept, authorization, mcp-session-id, mcp-protocol-version, mcp-method, mcp-name'
         )
       });
     }
@@ -133,7 +134,8 @@ export const handle: Handle = async ({ event, resolve }) => {
           headers: {
             'content-type': 'application/json',
             'www-authenticate': buildWwwAuthenticateHeader(url.origin),
-            'access-control-allow-origin': '*'
+            'access-control-allow-origin': '*',
+            'access-control-expose-headers': 'www-authenticate'
           }
         }
       );
@@ -191,6 +193,7 @@ export const handle: Handle = async ({ event, resolve }) => {
   });
 
   const headers = new Headers(response.headers);
+  if (isMcpPath) headers.set('access-control-allow-origin', '*');
   headers.set('x-content-type-options', 'nosniff');
   headers.set('x-frame-options', 'DENY');
   headers.set('referrer-policy', pathname.startsWith('/s/') ? 'no-referrer' : 'same-origin');

@@ -1,4 +1,4 @@
-import { McpServer, ResourceTemplate } from '@modelcontextprotocol/sdk/server/mcp.js';
+import { McpServer, ResourceTemplate } from '@modelcontextprotocol/server';
 import { z } from 'zod';
 import { ARTIFACT_KINDS } from '#lib/artifact-kind.ts';
 import {
@@ -27,12 +27,7 @@ import {
   lookupMermaidSyntax,
   validateMermaidBlocks
 } from './mermaid-syntax.ts';
-import {
-  createArtifactShare,
-  listShares,
-  refreshArtifactShare,
-  revokeShare
-} from './shares.ts';
+import { createArtifactShare, listShares, refreshArtifactShare, revokeShare } from './shares.ts';
 
 export interface McpServerContext {
   db: D1Database;
@@ -106,16 +101,13 @@ export function createMcpServer({ db, images, origin }: McpServerContext): McpSe
         idempotentHint: true,
         openWorldHint: false
       },
-      inputSchema: {
+      inputSchema: z.object({
         query: z
           .string()
           .optional()
           .describe('Search query across title, content, and tags (FTS5 with substring fallback)'),
         tag: z.string().optional().describe('Filter artifacts by exact tag'),
-        kind: z
-          .enum(ARTIFACT_KINDS)
-          .optional()
-          .describe('Filter by format ("markdown" or "html")'),
+        kind: z.enum(ARTIFACT_KINDS).optional().describe('Filter by format ("markdown" or "html")'),
         pinned: z
           .boolean()
           .optional()
@@ -128,7 +120,7 @@ export function createMcpServer({ db, images, origin }: McpServerContext): McpSe
           .optional()
           .describe('Max number of results (default 50)'),
         offset: z.number().int().min(0).optional().describe('Pagination offset (default 0)')
-      }
+      })
     },
     async (args) => {
       const requestedLimit = Math.min(Math.max(args.limit ?? 50, 1), 200);
@@ -153,7 +145,7 @@ export function createMcpServer({ db, images, origin }: McpServerContext): McpSe
         idempotentHint: true,
         openWorldHint: false
       },
-      inputSchema: {}
+      inputSchema: z.object({})
     },
     async () => {
       const tags = await listTags(db);
@@ -172,7 +164,7 @@ export function createMcpServer({ db, images, origin }: McpServerContext): McpSe
         idempotentHint: true,
         openWorldHint: false
       },
-      inputSchema: {
+      inputSchema: z.object({
         id: z.string().min(1).describe('Artifact ID'),
         include_content: z
           .boolean()
@@ -192,7 +184,7 @@ export function createMcpServer({ db, images, origin }: McpServerContext): McpSe
           .min(1)
           .optional()
           .describe('Optional 1-based inclusive end line for slicing content')
-      }
+      })
     },
     async ({ id, include_content, start_line, end_line }) => {
       const artifact = await getArtifact(db, id);
@@ -204,7 +196,8 @@ export function createMcpServer({ db, images, origin }: McpServerContext): McpSe
         listShares(db, origin, { artifactId: id })
       ]);
       const lines = artifact.content.length === 0 ? [] : artifact.content.split(/\r?\n/);
-      const headings = artifact.kind === 'markdown' ? extractMarkdownHeadings(artifact.content) : [];
+      const headings =
+        artifact.kind === 'markdown' ? extractMarkdownHeadings(artifact.content) : [];
       const { content: fullContent, ...metadata } = artifact;
       const active_shares = shares.map((s) => ({ token: s.token, url: s.url }));
       const base = {
@@ -253,7 +246,7 @@ export function createMcpServer({ db, images, origin }: McpServerContext): McpSe
         destructiveHint: false,
         openWorldHint: false
       },
-      inputSchema: {
+      inputSchema: z.object({
         id: z
           .string()
           .optional()
@@ -281,7 +274,7 @@ export function createMcpServer({ db, images, origin }: McpServerContext): McpSe
           .describe(
             'If true and an artifact with the sanitized `id` already exists, update it instead of failing (default false)'
           )
-      }
+      })
     },
     async ({ upsert, ...args }) => {
       try {
@@ -315,14 +308,14 @@ export function createMcpServer({ db, images, origin }: McpServerContext): McpSe
         idempotentHint: true,
         openWorldHint: false
       },
-      inputSchema: {
+      inputSchema: z.object({
         id: z.string().min(1).describe('Artifact ID'),
         title: z.string().min(1).optional().describe('New title'),
         kind: z.enum(ARTIFACT_KINDS).optional().describe('Artifact format: "markdown" or "html"'),
         content: z.string().optional().describe('New content (markdown or standalone HTML)'),
         tags: z.array(z.string()).optional().describe('Replacement list of tags'),
         pinned: z.boolean().optional().describe('Pin or unpin the artifact')
-      }
+      })
     },
     async ({ id, title, kind, content, tags, pinned }) => {
       const updated = await updateArtifact(db, id, { title, kind, content, tags, pinned });
@@ -344,7 +337,7 @@ export function createMcpServer({ db, images, origin }: McpServerContext): McpSe
         destructiveHint: false,
         openWorldHint: false
       },
-      inputSchema: {
+      inputSchema: z.object({
         id: z.string().min(1).describe('Artifact ID'),
         edits: z
           .array(
@@ -378,7 +371,7 @@ export function createMcpServer({ db, images, origin }: McpServerContext): McpSe
           .describe(
             'Optional optimistic concurrency guard matching the current updated_at timestamp'
           )
-      }
+      })
     },
     async ({ id, edits, prepend_text, append_text, title, tags, pinned, expected_updated_at }) => {
       try {
@@ -418,7 +411,7 @@ export function createMcpServer({ db, images, origin }: McpServerContext): McpSe
         idempotentHint: true,
         openWorldHint: false
       },
-      inputSchema: {
+      inputSchema: z.object({
         artifact_id: z.string().min(1).describe('Artifact ID'),
         limit: z
           .number()
@@ -427,7 +420,7 @@ export function createMcpServer({ db, images, origin }: McpServerContext): McpSe
           .max(100)
           .optional()
           .describe('Max number of revisions (default 30)')
-      }
+      })
     },
     async ({ artifact_id, limit }) => {
       const artifact = await getArtifact(db, artifact_id);
@@ -450,10 +443,10 @@ export function createMcpServer({ db, images, origin }: McpServerContext): McpSe
         destructiveHint: false,
         openWorldHint: false
       },
-      inputSchema: {
+      inputSchema: z.object({
         artifact_id: z.string().min(1).describe('Artifact ID'),
         revision_id: z.number().int().positive().describe('Revision ID from `list_revisions`')
-      }
+      })
     },
     async ({ artifact_id, revision_id }) => {
       const restored = await restoreArtifactRevision(db, artifact_id, revision_id);
@@ -478,13 +471,13 @@ export function createMcpServer({ db, images, origin }: McpServerContext): McpSe
         idempotentHint: true,
         openWorldHint: false
       },
-      inputSchema: {
+      inputSchema: z.object({
         id: z.string().min(1).describe('Artifact ID'),
         delete_images: z
           .boolean()
           .optional()
           .describe('If true, also delete images linked to this artifact from R2')
-      }
+      })
     },
     async ({ id, delete_images }) => {
       const result = await deleteArtifact(db, images, id, { deleteImages: delete_images });
@@ -506,7 +499,7 @@ export function createMcpServer({ db, images, origin }: McpServerContext): McpSe
         destructiveHint: false,
         openWorldHint: false
       },
-      inputSchema: {
+      inputSchema: z.object({
         content_type: z
           .enum(ALLOWED_IMAGE_TYPES)
           .describe('Image MIME type of the file you will upload'),
@@ -515,7 +508,7 @@ export function createMcpServer({ db, images, origin }: McpServerContext): McpSe
           .string()
           .optional()
           .describe('Optional artifact ID to associate this image with')
-      }
+      })
     },
     async ({ content_type, filename, artifact_id }) => {
       try {
@@ -553,7 +546,7 @@ export function createMcpServer({ db, images, origin }: McpServerContext): McpSe
         destructiveHint: false,
         openWorldHint: true
       },
-      inputSchema: {
+      inputSchema: z.object({
         data_base64: z
           .string()
           .min(1)
@@ -579,7 +572,7 @@ export function createMcpServer({ db, images, origin }: McpServerContext): McpSe
           .string()
           .optional()
           .describe('Optional artifact ID to associate this image with')
-      }
+      })
     },
     async ({ data_base64, source_url, content_type, filename, artifact_id }) => {
       try {
@@ -626,7 +619,7 @@ export function createMcpServer({ db, images, origin }: McpServerContext): McpSe
         idempotentHint: true,
         openWorldHint: false
       },
-      inputSchema: {
+      inputSchema: z.object({
         artifact_id: z
           .string()
           .optional()
@@ -638,7 +631,7 @@ export function createMcpServer({ db, images, origin }: McpServerContext): McpSe
           .max(200)
           .optional()
           .describe('Max number of results (default 50)')
-      }
+      })
     },
     async (args) => {
       const list = await listImages(db, origin, args);
@@ -657,9 +650,9 @@ export function createMcpServer({ db, images, origin }: McpServerContext): McpSe
         idempotentHint: true,
         openWorldHint: false
       },
-      inputSchema: {
+      inputSchema: z.object({
         key: z.string().min(1).describe('Image key in R2')
-      }
+      })
     },
     async ({ key }) => {
       const deleted = await deleteImage(db, images, key);
@@ -682,12 +675,12 @@ export function createMcpServer({ db, images, origin }: McpServerContext): McpSe
         idempotentHint: true,
         openWorldHint: false
       },
-      inputSchema: {
+      inputSchema: z.object({
         dry_run: z
           .boolean()
           .optional()
           .describe('Preview orphan images without deleting (default true)')
-      }
+      })
     },
     async ({ dry_run }) => {
       const result = await cleanupOrphanImages(db, images, origin, { dryRun: dry_run ?? true });
@@ -706,7 +699,7 @@ export function createMcpServer({ db, images, origin }: McpServerContext): McpSe
         destructiveHint: false,
         openWorldHint: false
       },
-      inputSchema: {
+      inputSchema: z.object({
         artifact_id: z.string().min(1).describe('Artifact ID to snapshot and share'),
         token: z
           .string()
@@ -726,7 +719,7 @@ export function createMcpServer({ db, images, origin }: McpServerContext): McpSe
           .describe(
             'Optional private owner-only note describing why/where this link is shared (never shown publicly)'
           )
-      }
+      })
     },
     async ({ artifact_id, token, expires_in_days, note }) => {
       try {
@@ -754,10 +747,10 @@ export function createMcpServer({ db, images, origin }: McpServerContext): McpSe
         idempotentHint: true,
         openWorldHint: false
       },
-      inputSchema: {
+      inputSchema: z.object({
         artifact_id: z.string().min(1).describe('Artifact ID that owns the share'),
         token: z.string().min(1).describe('Active share token to update')
-      }
+      })
     },
     async ({ artifact_id, token }) => {
       try {
@@ -779,9 +772,9 @@ export function createMcpServer({ db, images, origin }: McpServerContext): McpSe
         idempotentHint: true,
         openWorldHint: false
       },
-      inputSchema: {
+      inputSchema: z.object({
         artifact_id: z.string().optional().describe('Optional artifact ID to filter shares')
-      }
+      })
     },
     async ({ artifact_id }) => {
       const shares = await listShares(db, origin, { artifactId: artifact_id });
@@ -800,9 +793,9 @@ export function createMcpServer({ db, images, origin }: McpServerContext): McpSe
         idempotentHint: true,
         openWorldHint: false
       },
-      inputSchema: {
+      inputSchema: z.object({
         token: z.string().min(1).describe('Share token to revoke')
-      }
+      })
     },
     async ({ token }) => {
       const revoked = await revokeShare(db, token);
@@ -824,14 +817,14 @@ export function createMcpServer({ db, images, origin }: McpServerContext): McpSe
         idempotentHint: true,
         openWorldHint: false
       },
-      inputSchema: {
+      inputSchema: z.object({
         type: z
           .string()
           .optional()
           .describe(
             'Diagram type or keyword (e.g. "architecture-beta", "radar", "wardley", "sankey"). Omit to list all available templates.'
           )
-      }
+      })
     },
     async ({ type }) => {
       if (!type || !type.trim()) {

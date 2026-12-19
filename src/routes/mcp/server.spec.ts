@@ -17,13 +17,14 @@ beforeEach(() => {
   mockEnv.IMAGES = env.images;
 });
 
-async function callMcp(body: Record<string, unknown>) {
+async function callMcp(body: Record<string, unknown>, headers?: Record<string, string>) {
   const url = new URL('http://localhost:5173/mcp');
   const request = new Request(url, {
     method: 'POST',
     headers: {
       'content-type': 'application/json',
-      accept: 'application/json, text/event-stream'
+      accept: 'application/json, text/event-stream',
+      ...headers
     },
     body: JSON.stringify({
       jsonrpc: '2.0',
@@ -65,6 +66,7 @@ describe('/mcp markdown artifacts server', () => {
       }
     });
     expect(initRes.status).toBe(200);
+    expect(initRes.body.result.protocolVersion).toBe('2025-03-26');
     expect(initRes.body.result.instructions).toContain('patch_artifact');
     expect(initRes.body.result.instructions).toContain('upsert: true');
 
@@ -99,6 +101,31 @@ describe('/mcp markdown artifacts server', () => {
     expect(byName.get('delete_artifact')?.annotations?.destructiveHint).toBe(true);
     expect(byName.get('revoke_share')?.annotations?.destructiveHint).toBe(true);
     expect(byName.get('update_artifact')?.annotations?.idempotentHint).toBe(true);
+  });
+
+  it('discovers the 2026-07-28 protocol and calls a tool without a session', async () => {
+    const version = '2026-07-28';
+    const _meta = {
+      'io.modelcontextprotocol/protocolVersion': version,
+      'io.modelcontextprotocol/clientInfo': { name: 'test-client', version: '1.0.0' },
+      'io.modelcontextprotocol/clientCapabilities': {}
+    };
+    const headers = { 'mcp-protocol-version': version };
+
+    const discover = await callMcp(
+      { method: 'server/discover', params: { _meta } },
+      { ...headers, 'mcp-method': 'server/discover' }
+    );
+    expect(discover.status).toBe(200);
+    expect(discover.body.result).toBeDefined();
+
+    const tags = await callMcp(
+      { method: 'tools/call', params: { name: 'list_tags', arguments: {}, _meta } },
+      { ...headers, 'mcp-method': 'tools/call', 'mcp-name': 'list_tags' }
+    );
+    expect(tags.status).toBe(200);
+    expect(tags.body.result.isError).not.toBe(true);
+    expect(JSON.parse(tags.body.result.content[0].text)).toEqual({ tags: [], count: 0 });
   });
 
   it('creates, lists, searches, updates, reads as resource, and deletes markdown artifacts', async () => {

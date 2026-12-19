@@ -1,5 +1,5 @@
 import { getEnv } from '#lib/server/cf-env.ts';
-import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js';
+import { createMcpHandler } from '@modelcontextprotocol/server';
 import { createMcpServer } from '#lib/server/mcp.ts';
 import type { RequestHandler } from './$types';
 
@@ -18,13 +18,8 @@ const handleMcpRequest: RequestHandler = async ({ request, url }) => {
     );
   }
 
-  const server = createMcpServer({ db, images, origin: url.origin });
-  const transport = new WebStandardStreamableHTTPServerTransport({
-    sessionIdGenerator: undefined
-  });
-
-  await server.connect(transport);
-  return transport.handleRequest(request);
+  const handler = createMcpHandler(() => createMcpServer({ db, images, origin: url.origin }));
+  return handler.fetch(request);
 };
 
 export const POST: RequestHandler = handleMcpRequest;
