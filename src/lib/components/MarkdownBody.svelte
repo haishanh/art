@@ -420,12 +420,7 @@
           style="transform: translate3d({tx}px, {ty}px, 0) scale({scale});"
         >
           {#if lightbox?.kind === 'image'}
-            <img
-              src={lightbox.src}
-              alt={lightbox.alt}
-              class="art-lightbox-img"
-              draggable="false"
-            />
+            <img src={lightbox.src} alt={lightbox.alt} class="art-lightbox-img" draggable="false" />
           {:else if lightbox?.kind === 'svg'}
             <div class="art-lightbox-svg">
               <!-- eslint-disable-next-line svelte/no-at-html-tags -->
@@ -645,11 +640,14 @@
     }
 
     .callout {
-      margin: 1.25rem 0;
-      padding: 0.9rem 1.05rem;
-      border: 1px solid color-mix(in srgb, var(--callout-accent, var(--link)) 25%, var(--border));
-      border-radius: 0.625rem;
-      background: color-mix(in srgb, var(--callout-accent, var(--link)) 9%, var(--bg));
+      margin: 1rem 0;
+      padding: 0.5rem 1rem;
+      border-left: 0.25em solid var(--callout-border, var(--border-quote));
+      color: inherit;
+    }
+
+    .callout > :first-child {
+      margin-top: 0;
     }
 
     .callout > :last-child {
@@ -659,11 +657,11 @@
     .callout-title {
       display: flex;
       align-items: center;
-      gap: 0.4rem;
-      margin: 0 0 0.4rem;
-      font-size: 0.85rem;
-      font-weight: 600;
-      color: var(--callout-accent, var(--link));
+      gap: 0.5rem;
+      margin: 0 0 1rem;
+      font-weight: 500;
+      line-height: 1;
+      color: var(--callout-title, var(--link));
     }
 
     .callout-icon {
@@ -673,23 +671,28 @@
     }
 
     .callout-note {
-      --callout-accent: #3b82f6;
+      --callout-border: var(--callout-note-border);
+      --callout-title: var(--callout-note-title);
     }
 
     .callout-tip {
-      --callout-accent: #22c55e;
+      --callout-border: var(--callout-tip-border);
+      --callout-title: var(--callout-tip-title);
     }
 
     .callout-important {
-      --callout-accent: #a855f7;
+      --callout-border: var(--callout-important-border);
+      --callout-title: var(--callout-important-title);
     }
 
     .callout-warning {
-      --callout-accent: #eab308;
+      --callout-border: var(--callout-warning-border);
+      --callout-title: var(--callout-warning-title);
     }
 
     .callout-caution {
-      --callout-accent: #ef4444;
+      --callout-border: var(--callout-caution-border);
+      --callout-title: var(--callout-caution-title);
     }
 
     .table-block {

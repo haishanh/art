@@ -32,6 +32,16 @@
   --warning: #a16207;
   --warning-bg: rgba(202, 138, 4, 0.12);
   --warning-border: rgba(202, 138, 4, 0.35);
+  --callout-note-border: #0969da;
+  --callout-note-title: #0969da;
+  --callout-tip-border: #1a7f37;
+  --callout-tip-title: #1a7f37;
+  --callout-important-border: #8250df;
+  --callout-important-title: #8250df;
+  --callout-warning-border: #9a6700;
+  --callout-warning-title: #9a6700;
+  --callout-caution-border: #cf222e;
+  --callout-caution-title: #d1242f;
 }
 
 /* Named light themes (overridden by dark mode below when dark mode is active) */
@@ -140,6 +150,16 @@
     --warning: #eab308;
     --warning-bg: rgba(234, 179, 8, 0.12);
     --warning-border: rgba(234, 179, 8, 0.38);
+    --callout-note-border: #1f6feb;
+    --callout-note-title: #4493f8;
+    --callout-tip-border: #238636;
+    --callout-tip-title: #3fb950;
+    --callout-important-border: #8957e5;
+    --callout-important-title: #ab7df8;
+    --callout-warning-border: #9e6a03;
+    --callout-warning-title: #d29922;
+    --callout-caution-border: #da3633;
+    --callout-caution-title: #f85149;
   }
 
   :root:not([data-theme='light'])[data-dark-theme='slate'] {
@@ -229,6 +249,16 @@
   --warning: #eab308;
   --warning-bg: rgba(234, 179, 8, 0.12);
   --warning-border: rgba(234, 179, 8, 0.38);
+  --callout-note-border: #1f6feb;
+  --callout-note-title: #4493f8;
+  --callout-tip-border: #238636;
+  --callout-tip-title: #3fb950;
+  --callout-important-border: #8957e5;
+  --callout-important-title: #ab7df8;
+  --callout-warning-border: #9e6a03;
+  --callout-warning-title: #d29922;
+  --callout-caution-border: #da3633;
+  --callout-caution-title: #f85149;
 }
 
 :root[data-theme='dark'][data-dark-theme='slate'] {
@@ -396,6 +426,16 @@ samp {
     --pre-bg: #f8fafc;
     --pre-text: #1f2328;
     --pre-border: #d0d7de;
+    --callout-note-border: #0969da;
+    --callout-note-title: #0969da;
+    --callout-tip-border: #1a7f37;
+    --callout-tip-title: #1a7f37;
+    --callout-important-border: #8250df;
+    --callout-important-title: #8250df;
+    --callout-warning-border: #9a6700;
+    --callout-warning-title: #9a6700;
+    --callout-caution-border: #cf222e;
+    --callout-caution-title: #d1242f;
   }
 
   :root[data-theme='dark'] .shiki,

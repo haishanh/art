@@ -7,7 +7,7 @@
     "#lib/*": "./src/lib/*"
   },
   "scripts": {
-    "dev": "vite dev",
+    "dev": "node --env-file-if-exists=.dev.vars ./node_modules/vite/bin/vite.js dev",
     "build": "vite build",
     "deploy": "cf deploy",
     "preview": "vite preview --port 4173",
