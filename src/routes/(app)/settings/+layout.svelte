@@ -241,6 +241,12 @@
   }
 
   .settings-main :global(.id-chip) {
+    display: inline-block;
+    max-width: min(100%, 32ch);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    vertical-align: bottom;
     padding: 0.1rem 0.4rem;
     border-radius: 0.25rem;
     background: var(--code-bg);

@@ -450,26 +450,43 @@ export async function createArtifact(
   }
 ): Promise<Artifact> {
   const id = input.id ? sanitizeId(input.id) : crypto.randomUUID();
+  if (input.id) {
+    const existing = await db
+      .prepare('SELECT id FROM artifacts WHERE id = ?')
+      .bind(id)
+      .first<{ id: string }>();
+    if (existing) {
+      throw new Error(`An artifact with id "${id}" already exists.`);
+    }
+  }
   const now = new Date().toISOString();
   const kind = parseArtifactKind(input.kind);
   const tags = [...new Set((input.tags ?? []).map((t) => t.trim()).filter(Boolean))];
   const pinned = Boolean(input.pinned);
   const ftsContent = kind === 'html' ? extractHtmlSearchText(input.content) : input.content;
 
-  await db.batch([
-    db
-      .prepare(
-        'INSERT INTO artifacts (id, title, content, kind, tags, pinned, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)'
-      )
-      .bind(id, input.title, input.content, kind, JSON.stringify(tags), pinned ? 1 : 0, now, now),
-    ...artifactFtsStatements(db, {
-      id,
-      title: input.title,
-      content: ftsContent,
-      tags,
-      updated_at: now
-    })
-  ]);
+  try {
+    await db.batch([
+      db
+        .prepare(
+          'INSERT INTO artifacts (id, title, content, kind, tags, pinned, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)'
+        )
+        .bind(id, input.title, input.content, kind, JSON.stringify(tags), pinned ? 1 : 0, now, now),
+      ...artifactFtsStatements(db, {
+        id,
+        title: input.title,
+        content: ftsContent,
+        tags,
+        updated_at: now
+      })
+    ]);
+  } catch (err) {
+    // Handle a concurrent create racing the check above
+    if (err instanceof Error && /UNIQUE constraint failed: artifacts\.id/.test(err.message)) {
+      throw new Error(`An artifact with id "${id}" already exists.`);
+    }
+    throw err;
+  }
 
   return {
     id,
@@ -729,7 +746,7 @@ export async function deleteArtifact(
   db: D1Database,
   images: R2Bucket,
   id: string,
-  options: { deleteImages?: boolean } = {}
+  options: { deleteImages?: boolean; revokeShares?: boolean } = {}
 ): Promise<{ deleted: boolean; deletedImages: string[] }> {
   const existing = await getArtifact(db, id);
   if (!existing) {
@@ -752,10 +769,22 @@ export async function deleteArtifact(
     await db.prepare('DELETE FROM images WHERE artifact_id = ?').bind(id).run();
   }
 
-  await db.batch([
+  const statements: D1PreparedStatement[] = [];
+  if (options.revokeShares) {
+    statements.push(
+      db
+        .prepare(
+          'UPDATE artifact_shares SET revoked_at = ? WHERE artifact_id = ? AND revoked_at IS NULL'
+        )
+        .bind(new Date().toISOString(), id)
+    );
+  }
+  statements.push(
     db.prepare('DELETE FROM artifacts_fts WHERE artifact_id = ?').bind(id),
     db.prepare('DELETE FROM artifacts WHERE id = ?').bind(id)
-  ]);
+  );
+
+  await db.batch(statements);
 
   return { deleted: true, deletedImages };
 }

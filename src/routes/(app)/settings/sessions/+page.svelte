@@ -53,7 +53,7 @@
           </div>
         </div>
         {#if session.is_current}
-          <form method="POST" action="?/revokeSession" use:enhance>
+          <form method="POST" action="?/revokeSession" {@attach enhance()}>
             <input type="hidden" name="token_hash" value={session.token_hash} />
             <button type="submit" class="revoke-btn">Sign out</button>
           </form>

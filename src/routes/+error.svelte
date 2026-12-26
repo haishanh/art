@@ -17,7 +17,7 @@
 <main class="error-page">
   <p class="status">{status}</p>
   <h1>{status === 404 ? 'Not found' : 'Error'}</h1>
-  {#if status !== 404 && message}
+  {#if message && (status !== 404 || (page.data?.authenticated && !isPublicShare))}
     <p class="message">{message}</p>
   {/if}
 

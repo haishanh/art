@@ -21,7 +21,11 @@ describe('GET /s/[token].md', () => {
       title: 'Shared Architecture Note',
       content: '## Overview\n\n![diagram](/images/abc.png)\n'
     });
-    const share = await createArtifactShare(env.db, 'secret-internal-slug', 'http://localhost:5173');
+    const share = await createArtifactShare(
+      env.db,
+      'secret-internal-slug',
+      'http://localhost:5173'
+    );
 
     const res = await GET({
       params: { token: share.token },

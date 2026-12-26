@@ -1,15 +1,22 @@
 <script lang="ts">
-  import { goto } from '$app/navigation';
+  import { afterNavigate, goto } from '$app/navigation';
   import { ChevronLeft, ChevronRight, Pin, Search, X } from '@lucide/svelte';
+  import { onDestroy, untrack } from 'svelte';
   import AppHeader from '#lib/components/AppHeader.svelte';
   import LocalTime from '#lib/components/LocalTime.svelte';
   import type { PageProps } from './$types';
 
   let { data }: PageProps = $props();
-  let query = $derived(data.query);
+  let query = $state(untrack(() => data.query));
   let searchInputEl: HTMLInputElement | undefined;
 
   let clearTagHref = $derived(data.query ? `/?q=${encodeURIComponent(data.query)}` : '/');
+
+  let countLabel = $derived(
+    data.query || data.tag
+      ? `${data.total} ${data.total === 1 ? 'result' : 'results'}${data.query ? ` for “${data.query}”` : ''}${data.tag ? ` in #${data.tag}` : ''}`
+      : `${data.total} ${data.total === 1 ? 'document' : 'documents'}`
+  );
 
   function pageHref(targetPage: number): string {
     const params = new URLSearchParams();
@@ -41,11 +48,61 @@
     searchInputEl?.select();
   }
 
-  function clearSearch() {
-    query = '';
-    if (data.query) {
-      goto(data.tag ? `/?tag=${encodeURIComponent(data.tag)}` : '/');
+  let searchTimer: ReturnType<typeof setTimeout> | undefined;
+  let pendingSearchQuery: string | null = null;
+
+  function searchHref(value: string, tag: string): string {
+    const params = new URLSearchParams();
+    const trimmed = value.trim();
+    if (trimmed) params.set('q', trimmed);
+    if (tag) params.set('tag', tag);
+    const qs = params.toString();
+    return qs ? `/?${qs}` : '/';
+  }
+
+  function scheduleSearch(value: string) {
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(() => {
+      const next = searchHref(value, data.tag);
+      const current = window.location.pathname + window.location.search;
+      if (next === current) return;
+      pendingSearchQuery = value.trim();
+      void goto(next, { replace: true, reset: false });
+    }, 250);
+  }
+
+  function handleSearchInput(event: Event) {
+    scheduleSearch((event.currentTarget as HTMLInputElement).value);
+  }
+
+  function handleSearchSubmit() {
+    clearTimeout(searchTimer);
+    pendingSearchQuery = null;
+  }
+
+  afterNavigate(() => {
+    const matchedPending = pendingSearchQuery !== null && pendingSearchQuery === data.query;
+    if (matchedPending) {
+      pendingSearchQuery = null;
     }
+    if (data.query === query.trim()) return;
+    if (matchedPending && document.activeElement === searchInputEl) return;
+    query = data.query;
+  });
+
+  onDestroy(() => clearTimeout(searchTimer));
+
+  function clearSearch() {
+    clearTimeout(searchTimer);
+    const hadPending = pendingSearchQuery !== null;
+    pendingSearchQuery = null;
+    query = '';
+    const next = searchHref('', data.tag);
+    const current = window.location.pathname + window.location.search;
+    if (data.query || hadPending || next !== current) {
+      void goto(next, { replace: true, reset: false });
+    }
+    searchInputEl?.focus();
   }
 
   function parseSnippet(snippet: string): Array<{ text: string; highlight: boolean }> {
@@ -82,7 +139,7 @@
 <AppHeader />
 
 <main class="home">
-  <form method="GET" action="/" class="search-form" role="search">
+  <form method="GET" action="/" class="search-form" role="search" onsubmit={handleSearchSubmit}>
     {#if data.tag}
       <input type="hidden" name="tag" value={data.tag} />
     {/if}
@@ -94,6 +151,7 @@
       type="search"
       name="q"
       bind:value={query}
+      oninput={handleSearchInput}
       placeholder="Search artifacts…"
       aria-label="Search artifacts"
       class="search-input"
@@ -112,17 +170,7 @@
   </form>
 
   <div class="list-meta">
-    <p class="count">
-      {#if data.query || data.tag}
-        {data.total}
-        {data.total === 1 ? 'result' : 'results'}
-        {#if data.query}for “{data.query}”{/if}
-        {#if data.tag}in #{data.tag}{/if}
-      {:else}
-        {data.total}
-        {data.total === 1 ? 'document' : 'documents'}
-      {/if}
-    </p>
+    <p class="count">{countLabel}</p>
     {#if data.tag}
       <span class="filter-chip">
         <span>#{data.tag}</span>
@@ -137,7 +185,9 @@
     {#if data.query || data.tag}
       <p class="empty">No artifacts matched your filter.</p>
     {:else}
-      <p class="empty">No artifacts yet. Create one via the MCP server at <code>/mcp</code>.</p>
+      <p class="empty">
+        No artifacts yet. <a href="/new">Create one</a> or use the MCP server at <code>/mcp</code>.
+      </p>
     {/if}
   {:else}
     <ul class="artifact-list">
@@ -351,6 +401,10 @@
     padding: 0.15em 0.35em;
     border-radius: 0.25rem;
     font-size: 0.9em;
+  }
+
+  .empty a {
+    color: var(--link);
   }
 
   .artifact-list {

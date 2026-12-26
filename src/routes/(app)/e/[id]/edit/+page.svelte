@@ -1,21 +1,48 @@
 <script lang="ts">
+  import { beforeNavigate } from '$app/navigation';
   import { ArrowLeft } from '@lucide/svelte';
   import ConfirmDialog from '#lib/components/ConfirmDialog.svelte';
   import HtmlArtifactFrame from '#lib/components/HtmlArtifactFrame.svelte';
   import MarkdownEditor from '#lib/components/MarkdownEditor.svelte';
+  import { untrack } from 'svelte';
   import type { PageProps } from './$types';
 
   let { data, form }: PageProps = $props();
 
+  const initial = untrack(() => ({
+    title:
+      form && 'title' in form && typeof form.title === 'string' ? form.title : data.artifact.title,
+    tags:
+      form && 'tags' in form && typeof form.tags === 'string'
+        ? form.tags
+        : data.artifact.tags.join(', '),
+    content:
+      form && 'content' in form && typeof form.content === 'string'
+        ? form.content
+        : data.artifact.content
+  }));
+
   let viewHref = $derived(`/e/${encodeURIComponent(data.artifact.id)}`);
-  let initialTags = $derived(data.artifact.tags.join(', '));
   let isHtml = $derived(data.artifact.kind === 'html');
   let htmlTab = $state<'write' | 'preview'>('write');
-  let content = $derived(
-    form && 'content' in form && typeof form.content === 'string'
-      ? form.content
-      : data.artifact.content
+  let title = $state(initial.title);
+  let tags = $state(initial.tags);
+  let content = $state(initial.content);
+  let submitting = $state(false);
+
+  let savedTags = $derived(data.artifact.tags.join(', '));
+  let dirty = $derived(
+    title !== data.artifact.title || tags !== savedTags || content !== data.artifact.content
   );
+
+  beforeNavigate(({ cancel, willUnload }) => {
+    if (!dirty || submitting) return;
+    if (willUnload) {
+      cancel();
+    } else if (!window.confirm('Discard unsaved changes?')) {
+      cancel();
+    }
+  });
 </script>
 
 <svelte:head>
@@ -37,31 +64,19 @@
     </p>
   </header>
 
-  <form method="POST" action="?/save" class="editor-form">
+  <form method="POST" action="?/save" class="editor-form" onsubmit={() => (submitting = true)}>
     {#if form?.error}
       <p class="error" role="alert">{form.error}</p>
     {/if}
 
     <div class="field">
       <label for="title">Title</label>
-      <input
-        id="title"
-        name="title"
-        type="text"
-        required
-        value={form && 'title' in form ? form.title : data.artifact.title}
-      />
+      <input id="title" name="title" type="text" required bind:value={title} />
     </div>
 
     <div class="field">
       <label for="tags">Tags <span class="optional">(comma-separated)</span></label>
-      <input
-        id="tags"
-        name="tags"
-        type="text"
-        value={form && 'tags' in form ? form.tags : initialTags}
-        placeholder="notes, guide"
-      />
+      <input id="tags" name="tags" type="text" bind:value={tags} placeholder="notes, guide" />
     </div>
 
     <div class="field">
@@ -91,11 +106,7 @@
         </div>
         {#if htmlTab === 'preview'}
           <input type="hidden" name="content" value={content} />
-          <HtmlArtifactFrame
-            source={content}
-            title={data.artifact.title}
-            showSourceToggle={false}
-          />
+          <HtmlArtifactFrame source={content} {title} showSourceToggle={false} />
         {:else}
           <textarea
             id="content"
@@ -132,15 +143,29 @@
       description="This permanently removes the artifact from D1 and cannot be undone."
       confirmLabel="Delete artifact"
       formAction="?/delete"
+      onSubmit={() => (submitting = true)}
     >
       {#snippet trigger({ props })}
         <button {...props} type="button" class="danger-btn">Delete artifact…</button>
       {/snippet}
 
-      <label class="checkbox-label">
-        <input type="checkbox" name="delete_images" />
-        <span>Also delete images linked to this artifact from R2</span>
-      </label>
+      <div class="delete-options">
+        <label class="checkbox-label">
+          <input type="checkbox" name="delete_images" />
+          <span>Also delete images linked to this artifact from R2</span>
+        </label>
+        {#if data.activeShareCount > 0}
+          <label class="checkbox-label">
+            <input type="checkbox" name="revoke_shares" checked />
+            <span>
+              Also revoke {data.activeShareCount}
+              {data.activeShareCount === 1
+                ? 'active public share link'
+                : 'active public share links'}
+            </span>
+          </label>
+        {/if}
+      </div>
     </ConfirmDialog>
   </section>
 </main>
@@ -162,6 +187,7 @@
     display: inline-flex;
     align-items: center;
     gap: 0.35rem;
+    padding-block: 0.35rem;
     margin-bottom: 0.85rem;
     font-size: 0.85rem;
     color: var(--text-muted);
@@ -385,6 +411,11 @@
     margin: 0 0 1rem;
     font-size: 0.875rem;
     color: var(--text-muted);
+  }
+
+  .delete-options {
+    display: grid;
+    gap: 0.55rem;
   }
 
   .checkbox-label {

@@ -40,7 +40,7 @@
     <form
       method="POST"
       action="?/clearRenderCache"
-      use:enhance={() => {
+      {@attach enhance(() => {
         clearingCache = true;
         return async ({ update }) => {
           await update();
@@ -51,7 +51,7 @@
             clearedCache = false;
           }, 2000);
         };
-      }}
+      })}
     >
       <button
         type="submit"

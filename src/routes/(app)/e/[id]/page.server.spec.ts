@@ -8,7 +8,7 @@ vi.mock('#lib/server/cf-env.ts', () => ({
   getEnv: () => mockEnv
 }));
 
-import { load } from './+page.server';
+import { actions, load } from './+page.server';
 
 describe('/e/[id] page server load', () => {
   it('loads an artifact from D1 and renders sanitized GFM markdown to HTML', async () => {
@@ -17,9 +17,7 @@ describe('/e/[id] page server load', () => {
 
     // Seed an old-version cache row to verify background pruning sweeps it on cache miss
     await env.db
-      .prepare(
-        'INSERT INTO render_cache (cache_key, html, toc, created_at) VALUES (?, ?, ?, ?)'
-      )
+      .prepare('INSERT INTO render_cache (cache_key, html, toc, created_at) VALUES (?, ?, ?, ?)')
       .bind('v1-old:deadbeef', '<p>stale</p>', '[]', '2025-01-01T00:00:00.000Z')
       .run();
 
@@ -124,5 +122,31 @@ describe('/e/[id] page server load', () => {
         url: new URL('http://localhost:5173/e/does-not-exist')
       } as unknown as Parameters<typeof load>[0])
     ).rejects.toMatchObject({ status: 404 });
+  });
+
+  it('toggles pinned without changing updated_at', async () => {
+    const env = createTestEnv();
+    mockEnv.DB = env.db;
+
+    await createArtifact(env.db, {
+      id: 'pin-doc',
+      title: 'Pin Doc',
+      content: '# Pin'
+    });
+    await env.db
+      .prepare('UPDATE artifacts SET updated_at = ? WHERE id = ?')
+      .bind('2020-01-01T00:00:00.000Z', 'pin-doc')
+      .run();
+
+    const result = await actions.togglePin({
+      params: { id: 'pin-doc' }
+    } as unknown as Parameters<typeof actions.togglePin>[0]);
+    expect(result).toEqual({ pinned: true });
+
+    const row = await env.db
+      .prepare('SELECT pinned, updated_at FROM artifacts WHERE id = ?')
+      .bind('pin-doc')
+      .first<{ pinned: number; updated_at: string }>();
+    expect(row).toEqual({ pinned: 1, updated_at: '2020-01-01T00:00:00.000Z' });
   });
 });

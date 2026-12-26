@@ -14,6 +14,7 @@
   } from '@lucide/svelte';
   import { Popover, Select, mergeProps } from 'bits-ui';
   import ArticleLayout from '#lib/components/ArticleLayout.svelte';
+  import ConfirmDialog from '#lib/components/ConfirmDialog.svelte';
   import LocalTime from '#lib/components/LocalTime.svelte';
   import Tooltip from '#lib/components/Tooltip.svelte';
   import type { PageProps, SubmitFunction } from './$types';
@@ -29,10 +30,10 @@
   let shareOpen = $derived(
     Boolean(
       form &&
-        ('createdShare' in form ||
-          'refreshedShare' in form ||
-          'revokedToken' in form ||
-          'shareError' in form)
+      ('createdShare' in form ||
+        'refreshedShare' in form ||
+        'revokedToken' in form ||
+        'shareError' in form)
     )
   );
   let expiresInDays = $state('never');
@@ -48,6 +49,8 @@
   let justRefreshedTimer: ReturnType<typeof setTimeout> | undefined;
   let copiedRaw = $state(false);
   let copyingRaw = $state(false);
+  let revokeOpen = $state(false);
+  let revokeToken = $state<string | null>(null);
 
   const handleCreateShare: SubmitFunction = () => {
     creatingShare = true;
@@ -130,326 +133,331 @@
 </svelte:head>
 
 <header class="page-header">
-  <a href="/" class="back-link">
+  <a href="/" class="back-link" aria-label="Back to artifacts">
     <ArrowLeft size={14} strokeWidth={2} aria-hidden="true" />
     <span>Artifacts</span>
   </a>
   <div class="header-actions">
-        <form method="POST" action="?/togglePin" use:enhance class="pin-form">
-          <Tooltip label={data.artifact.pinned ? 'Unpin artifact' : 'Pin artifact'}>
-            {#snippet trigger({ props })}
-              <button
-                {...props}
-                type="submit"
-                class={['icon-action', data.artifact.pinned && 'pinned']}
-                aria-label={data.artifact.pinned ? 'Unpin artifact' : 'Pin artifact'}
-                aria-pressed={data.artifact.pinned}
-              >
-                <Pin size={16} strokeWidth={1.85} aria-hidden="true" />
-              </button>
-            {/snippet}
-          </Tooltip>
-        </form>
-
-        {#if data.artifact.kind === 'markdown'}
-          <Tooltip label={copiedRaw ? 'Copied!' : 'Copy .md'}>
-            {#snippet trigger({ props })}
-              <button
-                {...props}
-                type="button"
-                class={['icon-action', copiedRaw && 'copied']}
-                onclick={copyRawMarkdown}
-                disabled={copyingRaw}
-                aria-label={copiedRaw ? 'Copied markdown' : 'Copy markdown'}
-              >
-                {#if copiedRaw}
-                  <Check size={16} strokeWidth={2.1} aria-hidden="true" />
-                {:else}
-                  <Copy size={16} strokeWidth={1.85} aria-hidden="true" />
-                {/if}
-              </button>
-            {/snippet}
-          </Tooltip>
-
-          <Tooltip label="Download .md">
-            {#snippet trigger({ props })}
-              <a
-                {...props}
-                href="{rawMdPath}?download=1"
-                download="{data.artifact.id}.md"
-                data-sveltekit-reload
-                data-sveltekit-preload-data="off"
-                class="icon-action"
-                aria-label="Download markdown"
-              >
-                <Download size={16} strokeWidth={1.85} aria-hidden="true" />
-              </a>
-            {/snippet}
-          </Tooltip>
-        {:else}
-          <Tooltip label="Download .html">
-            {#snippet trigger({ props })}
-              <a
-                {...props}
-                href="{rawHtmlPath}?download=1"
-                download="{data.artifact.id}.html"
-                data-sveltekit-reload
-                data-sveltekit-preload-data="off"
-                class="icon-action"
-                aria-label="Download HTML"
-              >
-                <Download size={16} strokeWidth={1.85} aria-hidden="true" />
-              </a>
-            {/snippet}
-          </Tooltip>
-        {/if}
-
-        <Popover.Root bind:open={shareOpen}>
-          <Tooltip
-            label={data.shares.length > 0 ? `Share (${data.shares.length} active)` : 'Share'}
+    <form method="POST" action="?/togglePin" {@attach enhance()} class="pin-form">
+      <Tooltip label={data.artifact.pinned ? 'Unpin artifact' : 'Pin artifact'}>
+        {#snippet trigger({ props })}
+          <button
+            {...props}
+            type="submit"
+            class={['icon-action', data.artifact.pinned && 'pinned']}
+            aria-label={data.artifact.pinned ? 'Unpin artifact' : 'Pin artifact'}
+            aria-pressed={data.artifact.pinned}
           >
-            {#snippet trigger({ props: tooltipProps })}
-              <Popover.Trigger>
-                {#snippet child({ props: popoverProps })}
-                  <button
-                    {...mergeProps(tooltipProps, popoverProps)}
-                    type="button"
-                    class={['icon-action', shareOpen && 'active', data.shares.length > 0 && 'shared']}
-                    aria-label={data.shares.length > 0
-                      ? `Share snapshot (${data.shares.length} active)`
-                      : 'Share snapshot'}
-                  >
-                    <Share2 size={16} strokeWidth={1.85} aria-hidden="true" />
-                  </button>
-                {/snippet}
-              </Popover.Trigger>
-            {/snippet}
-          </Tooltip>
+            <Pin size={16} strokeWidth={1.85} aria-hidden="true" />
+          </button>
+        {/snippet}
+      </Tooltip>
+    </form>
 
-          <Popover.Portal>
-            <Popover.Content
-              side="bottom"
-              align="end"
-              sideOffset={8}
-              class="art-share-popover"
-              aria-label="Public snapshot shares"
-            >
-              <div class="share-panel-head">
-                <h2>Share a snapshot</h2>
-                <p class="share-desc">
-                  Frozen at capture time — future edits stay private until you click Update on an
-                  existing link.
-                </p>
-              </div>
+    {#if data.artifact.kind === 'markdown'}
+      <Tooltip label={copiedRaw ? 'Copied!' : 'Copy .md'}>
+        {#snippet trigger({ props })}
+          <button
+            {...props}
+            type="button"
+            class={['icon-action', copiedRaw && 'copied']}
+            onclick={copyRawMarkdown}
+            disabled={copyingRaw}
+            aria-label={copiedRaw ? 'Copied markdown' : 'Copy markdown'}
+          >
+            {#if copiedRaw}
+              <Check size={16} strokeWidth={2.1} aria-hidden="true" />
+            {:else}
+              <Copy size={16} strokeWidth={1.85} aria-hidden="true" />
+            {/if}
+          </button>
+        {/snippet}
+      </Tooltip>
 
-              <form
-                method="POST"
-                action="?/createShare"
-                use:enhance={handleCreateShare}
-                class="share-create-form"
+      <Tooltip label="Download .md">
+        {#snippet trigger({ props })}
+          <a
+            {...props}
+            href="{rawMdPath}?download=1"
+            download="{data.artifact.id}.md"
+            data-sveltekit-reload
+            data-sveltekit-preload-data="off"
+            class="icon-action"
+            aria-label="Download markdown"
+          >
+            <Download size={16} strokeWidth={1.85} aria-hidden="true" />
+          </a>
+        {/snippet}
+      </Tooltip>
+    {:else}
+      <Tooltip label="Download .html">
+        {#snippet trigger({ props })}
+          <a
+            {...props}
+            href="{rawHtmlPath}?download=1"
+            download="{data.artifact.id}.html"
+            data-sveltekit-reload
+            data-sveltekit-preload-data="off"
+            class="icon-action"
+            aria-label="Download HTML"
+          >
+            <Download size={16} strokeWidth={1.85} aria-hidden="true" />
+          </a>
+        {/snippet}
+      </Tooltip>
+    {/if}
+
+    <Popover.Root bind:open={shareOpen}>
+      <Tooltip label={data.shares.length > 0 ? `Share (${data.shares.length} active)` : 'Share'}>
+        {#snippet trigger({ props: tooltipProps })}
+          <Popover.Trigger>
+            {#snippet child({ props: popoverProps })}
+              <button
+                {...mergeProps(tooltipProps, popoverProps)}
+                type="button"
+                class={['icon-action', shareOpen && 'active', data.shares.length > 0 && 'shared']}
+                aria-label={data.shares.length > 0
+                  ? `Share snapshot (${data.shares.length} active)`
+                  : 'Share snapshot'}
               >
+                <Share2 size={16} strokeWidth={1.85} aria-hidden="true" />
+              </button>
+            {/snippet}
+          </Popover.Trigger>
+        {/snippet}
+      </Tooltip>
+
+      <Popover.Portal>
+        <Popover.Content
+          side="bottom"
+          align="end"
+          sideOffset={8}
+          class="art-share-popover"
+          aria-label="Public snapshot shares"
+        >
+          <div class="share-panel-head">
+            <h2>Share a snapshot</h2>
+            <p class="share-desc">
+              Frozen at capture time — future edits stay private until you click Update on an
+              existing link.
+            </p>
+          </div>
+
+          <form
+            method="POST"
+            action="?/createShare"
+            {@attach enhance(handleCreateShare)}
+            class="share-create-form"
+          >
+            <input
+              type="text"
+              name="note"
+              class="share-note-input"
+              placeholder="Private note (optional, e.g. Shared in Discord)"
+              maxlength="280"
+              aria-label="Private note"
+            />
+
+            <div class="share-custom-link-field">
+              <label class="share-custom-link-wrap">
+                <span class="share-link-prefix">/s/</span>
                 <input
                   type="text"
-                  name="note"
-                  class="share-note-input"
-                  placeholder="Private note (optional, e.g. Shared in Discord)"
-                  maxlength="280"
-                  aria-label="Private note"
+                  name="custom_token"
+                  class="share-custom-link-input"
+                  placeholder="custom-link (optional)"
+                  autocomplete="off"
+                  autocapitalize="off"
+                  spellcheck="false"
+                  maxlength="64"
                 />
+              </label>
+              <span class="share-custom-hint">
+                Leave blank for a random private link. Custom links are easier to guess. Uppercase
+                letters are converted to lowercase.
+              </span>
+            </div>
 
-                <div class="share-custom-link-field">
-                  <label class="share-custom-link-wrap">
-                    <span class="share-link-prefix">/s/</span>
-                    <input
-                      type="text"
-                      name="custom_token"
-                      class="share-custom-link-input"
-                      placeholder="custom-link (optional)"
-                      autocomplete="off"
-                      autocapitalize="off"
-                      spellcheck="false"
-                      maxlength="64"
-                    />
-                  </label>
-                  <span class="share-custom-hint">
-                    Leave blank for a random private link. Custom links are easier to guess.
-                  </span>
-                </div>
-
-                <div class="share-create-row">
-                  <input
-                    type="hidden"
-                    name="expires_in_days"
-                    value={expiresInDays === 'never' ? '' : expiresInDays}
-                  />
-                  <Select.Root type="single" bind:value={expiresInDays} items={EXPIRY_OPTIONS}>
-                    <Select.Trigger class="art-select-trigger" aria-label="Expiration">
-                      <span>{expiryLabel}</span>
-                      <ChevronDown size={13} strokeWidth={2} aria-hidden="true" />
-                    </Select.Trigger>
-                    <Select.Portal>
-                      <Select.Content sideOffset={4} class="art-select-content">
-                        <Select.Viewport>
-                          {#each EXPIRY_OPTIONS as option (option.value)}
-                            <Select.Item
-                              value={option.value}
-                              label={option.label}
-                              class="art-select-item"
-                            >
-                              {#snippet children({ selected })}
-                                <span>{option.label}</span>
-                                {#if selected}
-                                  <Check size={13} strokeWidth={2.2} aria-hidden="true" />
-                                {/if}
-                              {/snippet}
-                            </Select.Item>
-                          {/each}
-                        </Select.Viewport>
-                      </Select.Content>
-                    </Select.Portal>
-                  </Select.Root>
-                  <button
-                    type="submit"
-                    class={['share-create-btn', justCreatedToken && 'created']}
-                    disabled={creatingShare}
-                  >
-                    {#if creatingShare}
-                      <span>Creating…</span>
-                    {:else if justCreatedToken}
-                      <Check size={14} strokeWidth={2.2} aria-hidden="true" />
-                      <span>Created &amp; copied</span>
-                    {:else}
-                      <span>Create snapshot link</span>
-                    {/if}
-                  </button>
-                </div>
-              </form>
-
-              {#if form && 'shareError' in form && form.shareError}
-                <p class="share-error" role="alert">{form.shareError}</p>
-              {/if}
-
-              {#if data.shares.length > 0}
-                <ul class="share-list">
-                  {#each data.shares as share (share.token)}
-                    <li class={['share-item', justCreatedToken === share.token && 'share-item-new']}>
-                      <div class="share-item-info">
-                        <a
-                          href={share.path}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          class="share-url"
+            <div class="share-create-row">
+              <input
+                type="hidden"
+                name="expires_in_days"
+                value={expiresInDays === 'never' ? '' : expiresInDays}
+              />
+              <Select.Root type="single" bind:value={expiresInDays} items={EXPIRY_OPTIONS}>
+                <Select.Trigger class="art-select-trigger" aria-label="Expiration">
+                  <span>{expiryLabel}</span>
+                  <ChevronDown size={13} strokeWidth={2} aria-hidden="true" />
+                </Select.Trigger>
+                <Select.Portal>
+                  <Select.Content sideOffset={4} class="art-select-content">
+                    <Select.Viewport>
+                      {#each EXPIRY_OPTIONS as option (option.value)}
+                        <Select.Item
+                          value={option.value}
+                          label={option.label}
+                          class="art-select-item"
                         >
-                          {share.url}
-                        </a>
-                        {#if share.note}
-                          <span class="share-note">{share.note}</span>
-                        {/if}
-                        <span class="share-meta">
-                          {share.views.total}
-                          {share.views.total === 1 ? 'view' : 'views'}
-                          {#if share.views.total > 0}
-                            ({share.views.last_7d} in 7d)
-                          {/if}
-                          · <LocalTime iso={share.created_at} prefix="Captured " />
-                          {#if data.artifact.updated_at > share.created_at}
-                            <span
-                              class="share-stale-badge"
-                              title="Artifact was edited after this snapshot was captured"
-                            >
-                              Old version
-                            </span>
-                          {/if}
-                          {#if share.expires_at}
-                            · <LocalTime iso={share.expires_at} prefix="Expires " />
-                          {/if}
-                        </span>
-                      </div>
-                      <div class="share-item-actions">
-                        <button
-                          type="button"
-                          class="share-btn"
-                          onclick={() => copyShareUrl(share.token, share.url)}
-                        >
-                          {#if copiedToken === share.token}
-                            <Check size={13} strokeWidth={2.2} aria-hidden="true" />
-                            <span>Copied</span>
-                          {:else}
-                            <Copy size={13} strokeWidth={2} aria-hidden="true" />
-                            <span>Copy</span>
-                          {/if}
-                        </button>
-                        <form
-                          method="POST"
-                          action="?/refreshShare"
-                          use:enhance={handleRefreshShare(share.token)}
-                        >
-                          <input type="hidden" name="token" value={share.token} />
-                          <button
-                            type="submit"
-                            disabled={refreshingToken === share.token}
-                            class={[
-                              'share-btn',
-                              justRefreshedToken === share.token
-                                ? 'share-btn-updated'
-                                : data.artifact.updated_at > share.created_at &&
-                                  'share-update-highlight'
-                            ]}
-                            title="Update this link with the latest version of this artifact"
-                          >
-                            {#if refreshingToken === share.token}
-                              <span class="share-spin" aria-hidden="true">
-                                <RefreshCw size={12} strokeWidth={2} />
-                              </span>
-                              <span>Updating…</span>
-                            {:else if justRefreshedToken === share.token}
+                          {#snippet children({ selected })}
+                            <span>{option.label}</span>
+                            {#if selected}
                               <Check size={13} strokeWidth={2.2} aria-hidden="true" />
-                              <span>Updated</span>
-                            {:else}
-                              <RefreshCw size={12} strokeWidth={2} aria-hidden="true" />
-                              <span>Update</span>
                             {/if}
-                          </button>
-                        </form>
-                        <form method="POST" action="?/revokeShare" use:enhance>
-                          <input type="hidden" name="token" value={share.token} />
-                          <button type="submit" class="share-revoke-btn">Revoke</button>
-                        </form>
-                      </div>
-                    </li>
-                  {/each}
-                </ul>
-              {/if}
-            </Popover.Content>
-          </Popover.Portal>
-        </Popover.Root>
+                          {/snippet}
+                        </Select.Item>
+                      {/each}
+                    </Select.Viewport>
+                  </Select.Content>
+                </Select.Portal>
+              </Select.Root>
+              <button
+                type="submit"
+                class={['share-create-btn', justCreatedToken && 'created']}
+                disabled={creatingShare}
+              >
+                {#if creatingShare}
+                  <span>Creating…</span>
+                {:else if justCreatedToken}
+                  <Check size={14} strokeWidth={2.2} aria-hidden="true" />
+                  <span>Created &amp; copied</span>
+                {:else}
+                  <span>Create snapshot link</span>
+                {/if}
+              </button>
+            </div>
+          </form>
 
-        <Tooltip label="Revision history">
-          {#snippet trigger({ props })}
-            <a
-              {...props}
-              href="/e/{encodeURIComponent(data.artifact.id)}/history"
-              class="icon-action"
-              aria-label="Revision history"
-            >
-              <History size={16} strokeWidth={1.85} aria-hidden="true" />
-            </a>
-          {/snippet}
-        </Tooltip>
+          {#if form && 'shareError' in form && form.shareError}
+            <p class="share-error" role="alert">{form.shareError}</p>
+          {/if}
 
-        <Tooltip label="Edit">
-          {#snippet trigger({ props })}
-            <a
-              {...props}
-              href="/e/{encodeURIComponent(data.artifact.id)}/edit"
-              class="icon-action"
-              aria-label="Edit artifact"
-            >
-              <Pencil size={16} strokeWidth={1.85} aria-hidden="true" />
-            </a>
-          {/snippet}
-        </Tooltip>
-      </div>
+          {#if data.shares.length > 0}
+            <ul class="share-list">
+              {#each data.shares as share (share.token)}
+                <li class={['share-item', justCreatedToken === share.token && 'share-item-new']}>
+                  <div class="share-item-info">
+                    <a
+                      href={share.path}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      class="share-url"
+                    >
+                      {share.url}
+                    </a>
+                    {#if share.note}
+                      <span class="share-note">{share.note}</span>
+                    {/if}
+                    <span class="share-meta">
+                      {share.views.total}
+                      {share.views.total === 1 ? 'view' : 'views'}
+                      {#if share.views.total > 0}
+                        ({share.views.last_7d} in 7d)
+                      {/if}
+                      · <LocalTime iso={share.created_at} prefix="Captured " />
+                      {#if data.artifact.updated_at > share.created_at}
+                        <span
+                          class="share-stale-badge"
+                          title="Artifact was edited after this snapshot was captured"
+                        >
+                          Old version
+                        </span>
+                      {/if}
+                      {#if share.expires_at}
+                        · <LocalTime iso={share.expires_at} prefix="Expires " />
+                      {/if}
+                    </span>
+                  </div>
+                  <div class="share-item-actions">
+                    <button
+                      type="button"
+                      class="share-btn"
+                      onclick={() => copyShareUrl(share.token, share.url)}
+                    >
+                      {#if copiedToken === share.token}
+                        <Check size={13} strokeWidth={2.2} aria-hidden="true" />
+                        <span>Copied</span>
+                      {:else}
+                        <Copy size={13} strokeWidth={2} aria-hidden="true" />
+                        <span>Copy</span>
+                      {/if}
+                    </button>
+                    <form
+                      method="POST"
+                      action="?/refreshShare"
+                      {@attach enhance(handleRefreshShare(share.token))}
+                    >
+                      <input type="hidden" name="token" value={share.token} />
+                      <button
+                        type="submit"
+                        disabled={refreshingToken === share.token}
+                        class={[
+                          'share-btn',
+                          justRefreshedToken === share.token
+                            ? 'share-btn-updated'
+                            : data.artifact.updated_at > share.created_at &&
+                              'share-update-highlight'
+                        ]}
+                        title="Update this link with the latest version of this artifact"
+                      >
+                        {#if refreshingToken === share.token}
+                          <span class="share-spin" aria-hidden="true">
+                            <RefreshCw size={12} strokeWidth={2} />
+                          </span>
+                          <span>Updating…</span>
+                        {:else if justRefreshedToken === share.token}
+                          <Check size={13} strokeWidth={2.2} aria-hidden="true" />
+                          <span>Updated</span>
+                        {:else}
+                          <RefreshCw size={12} strokeWidth={2} aria-hidden="true" />
+                          <span>Update</span>
+                        {/if}
+                      </button>
+                    </form>
+                    <button
+                      type="button"
+                      class="share-revoke-btn"
+                      onclick={() => {
+                        revokeToken = share.token;
+                        revokeOpen = true;
+                      }}
+                    >
+                      Revoke
+                    </button>
+                  </div>
+                </li>
+              {/each}
+            </ul>
+          {/if}
+        </Popover.Content>
+      </Popover.Portal>
+    </Popover.Root>
+
+    <Tooltip label="Revision history">
+      {#snippet trigger({ props })}
+        <a
+          {...props}
+          href="/e/{encodeURIComponent(data.artifact.id)}/history"
+          class="icon-action"
+          aria-label="Revision history"
+        >
+          <History size={16} strokeWidth={1.85} aria-hidden="true" />
+        </a>
+      {/snippet}
+    </Tooltip>
+
+    <Tooltip label="Edit">
+      {#snippet trigger({ props })}
+        <a
+          {...props}
+          href="/e/{encodeURIComponent(data.artifact.id)}/edit"
+          class="icon-action"
+          aria-label="Edit artifact"
+        >
+          <Pencil size={16} strokeWidth={1.85} aria-hidden="true" />
+        </a>
+      {/snippet}
+    </Tooltip>
+  </div>
 </header>
 
 <ArticleLayout toc={data.toc} html={data.html} htmlArtifact={data.htmlArtifact}>
@@ -470,6 +478,17 @@
   {/snippet}
 </ArticleLayout>
 
+<ConfirmDialog
+  bind:open={revokeOpen}
+  title="Revoke public share?"
+  description={`Anyone visiting /s/${revokeToken ?? ''} will immediately get a 404.`}
+  confirmLabel="Revoke link"
+  formAction="?/revokeShare"
+  enhanced
+>
+  <input type="hidden" name="token" value={revokeToken ?? ''} />
+</ConfirmDialog>
+
 <style>
   .page-header {
     display: flex;
@@ -482,12 +501,6 @@
 
   .page-header + :global(.artifact-layout) {
     padding-top: 1.25rem;
-  }
-
-  @media (max-width: 640px) {
-    .page-header {
-      padding: 0.9rem 1.25rem;
-    }
   }
 
   @media print {
@@ -969,5 +982,31 @@
   .tag:focus-visible {
     background: var(--border);
     color: var(--text);
+  }
+
+  @media (max-width: 640px) {
+    .page-header {
+      gap: 0.5rem;
+      padding: 0.9rem;
+    }
+
+    .back-link {
+      padding-block: 0.65rem;
+    }
+
+    .header-actions {
+      gap: 0.125rem;
+    }
+
+    .icon-action {
+      width: 2.5rem;
+      height: 2.5rem;
+    }
+  }
+
+  @media (max-width: 420px) {
+    .back-link span {
+      display: none;
+    }
   }
 </style>

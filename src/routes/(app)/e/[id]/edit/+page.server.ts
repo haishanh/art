@@ -6,6 +6,7 @@ import {
   updateArtifact
 } from '#lib/server/artifacts.ts';
 import { getEnv } from '#lib/server/cf-env.ts';
+import { countActiveSharesForArtifact } from '#lib/server/shares.ts';
 import type { Actions, PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async ({ params }) => {
@@ -19,7 +20,9 @@ export const load: PageServerLoad = async ({ params }) => {
     error(404, `Artifact "${params.id}" not found.`);
   }
 
-  return { artifact };
+  const activeShareCount = await countActiveSharesForArtifact(db, artifact.id);
+
+  return { artifact, activeShareCount };
 };
 
 export const actions: Actions = {
@@ -64,8 +67,9 @@ export const actions: Actions = {
 
     const formData = await request.formData();
     const deleteImages = formData.get('delete_images') === 'on';
+    const revokeShares = formData.get('revoke_shares') === 'on';
 
-    const result = await deleteArtifact(db, images, params.id, { deleteImages });
+    const result = await deleteArtifact(db, images, params.id, { deleteImages, revokeShares });
     if (!result.deleted) {
       error(404, `Artifact "${params.id}" not found.`);
     }

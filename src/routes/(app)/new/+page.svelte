@@ -1,17 +1,45 @@
 <script lang="ts">
+  import { beforeNavigate } from '$app/navigation';
   import { ArrowLeft } from '@lucide/svelte';
   import { RadioGroup } from 'bits-ui';
+  import { untrack } from 'svelte';
   import { parseArtifactKind, type ArtifactKind } from '#lib/artifact-kind.ts';
   import HtmlArtifactFrame from '#lib/components/HtmlArtifactFrame.svelte';
   import MarkdownEditor from '#lib/components/MarkdownEditor.svelte';
   import type { PageProps } from './$types';
 
   let { form }: PageProps = $props();
-  let content = $derived(form?.content ?? '');
-  let kind = $derived<ArtifactKind>(
-    parseArtifactKind(form && 'kind' in form && typeof form.kind === 'string' ? form.kind : null)
-  );
+
+  const initial = untrack(() => ({
+    title: form?.title ?? '',
+    id: form?.id ?? '',
+    tags: form?.tags ?? '',
+    kind: parseArtifactKind(
+      form && 'kind' in form && typeof form.kind === 'string' ? form.kind : null
+    ),
+    content: form?.content ?? ''
+  }));
+
+  let title = $state(initial.title);
+  let slug = $state(initial.id);
+  let tags = $state(initial.tags);
+  let content = $state(initial.content);
+  let kind = $state<ArtifactKind>(initial.kind);
   let htmlTab = $state<'write' | 'preview'>('write');
+  let submitting = $state(false);
+
+  let dirty = $derived(
+    title !== '' || slug !== '' || tags !== '' || content !== '' || kind !== 'markdown'
+  );
+
+  beforeNavigate(({ cancel, willUnload }) => {
+    if (!dirty || submitting) return;
+    if (willUnload) {
+      cancel();
+    } else if (!window.confirm('Discard unsaved changes?')) {
+      cancel();
+    }
+  });
 </script>
 
 <svelte:head>
@@ -27,7 +55,7 @@
     <h1>New Artifact</h1>
   </header>
 
-  <form method="POST" class="editor-form">
+  <form method="POST" class="editor-form" onsubmit={() => (submitting = true)}>
     {#if form?.error}
       <p class="error" role="alert">{form.error}</p>
     {/if}
@@ -39,7 +67,7 @@
         name="title"
         type="text"
         required
-        value={form?.title ?? ''}
+        bind:value={title}
         placeholder="Untitled document"
       />
     </div>
@@ -47,24 +75,12 @@
     <div class="row">
       <div class="field">
         <label for="id">Slug <span class="optional">(optional)</span></label>
-        <input
-          id="id"
-          name="id"
-          type="text"
-          value={form?.id ?? ''}
-          placeholder="auto-generated-uuid"
-        />
+        <input id="id" name="id" type="text" bind:value={slug} placeholder="auto-generated-uuid" />
       </div>
 
       <div class="field">
         <label for="tags">Tags <span class="optional">(comma-separated)</span></label>
-        <input
-          id="tags"
-          name="tags"
-          type="text"
-          value={form?.tags ?? ''}
-          placeholder="notes, guide"
-        />
+        <input id="tags" name="tags" type="text" bind:value={tags} placeholder="notes, guide" />
       </div>
     </div>
 
@@ -114,7 +130,7 @@
           <input type="hidden" name="content" value={content} />
           <HtmlArtifactFrame
             source={content}
-            title={form?.title || 'HTML preview'}
+            title={title || 'HTML preview'}
             showSourceToggle={false}
           />
         {:else}
@@ -163,6 +179,7 @@
     display: inline-flex;
     align-items: center;
     gap: 0.35rem;
+    padding-block: 0.35rem;
     margin-bottom: 0.85rem;
     font-size: 0.85rem;
     color: var(--text-muted);

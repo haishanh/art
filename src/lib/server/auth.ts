@@ -233,7 +233,10 @@ export async function createSession(db: D1Database): Promise<{ token: string; ma
 }
 
 const SESSION_CACHE_TTL_MS = 60_000;
-const sessionCache = new WeakMap<D1Database, Map<string, { cachedUntil: number; expiresAt: number }>>();
+const sessionCache = new WeakMap<
+  D1Database,
+  Map<string, { cachedUntil: number; expiresAt: number }>
+>();
 
 function getDbSessionCache(db: D1Database) {
   let cache = sessionCache.get(db);
@@ -696,7 +699,10 @@ export async function revokeToken(db: D1Database, token: string): Promise<void> 
 const CIMD_CACHE_TTL_MS = 10 * 60_000;
 const cimdClientCache = new Map<
   string,
-  { cachedUntil: number; client: Pick<OAuthClient, 'client_name' | 'logo_uri' | 'client_uri'> | null }
+  {
+    cachedUntil: number;
+    client: Pick<OAuthClient, 'client_name' | 'logo_uri' | 'client_uri'> | null;
+  }
 >();
 
 async function resolveCimdClientDisplay(

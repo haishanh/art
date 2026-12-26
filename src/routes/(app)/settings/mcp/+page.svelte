@@ -120,79 +120,79 @@
   </div>
 
   {#if data.tokens.length === 0}
-  <p class="empty">No active OAuth tokens.</p>
-{:else}
-  <ul class="item-list">
-    {#each data.tokens as token (token.token_hash)}
-      <li class="item">
-        <div class="client-row">
-          {#if token.logo_uri && !failedLogos[token.token_hash]}
-            <img
-              src={token.logo_uri}
-              alt=""
-              class="client-logo"
-              width="34"
-              height="34"
-              referrerpolicy="no-referrer"
-              onerror={() => {
-                failedLogos[token.token_hash] = true;
-              }}
-            />
-          {:else}
-            <span class="client-avatar" aria-hidden="true">
-              {clientInitial(token.client_name)}
-            </span>
-          {/if}
+    <p class="empty">No active OAuth tokens.</p>
+  {:else}
+    <ul class="item-list">
+      {#each data.tokens as token (token.token_hash)}
+        <li class="item">
+          <div class="client-row">
+            {#if token.logo_uri && !failedLogos[token.token_hash]}
+              <img
+                src={token.logo_uri}
+                alt=""
+                class="client-logo"
+                width="34"
+                height="34"
+                referrerpolicy="no-referrer"
+                onerror={() => {
+                  failedLogos[token.token_hash] = true;
+                }}
+              />
+            {:else}
+              <span class="client-avatar" aria-hidden="true">
+                {clientInitial(token.client_name)}
+              </span>
+            {/if}
 
-          <div class="item-info">
-            <div class="item-title">
-              {#if token.client_uri}
-                <a
-                  href={token.client_uri}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  class="client-name-link"
-                >
-                  {token.client_name}
-                </a>
-              {:else}
-                <span>{token.client_name}</span>
-              {/if}
-              <code class="id-chip">{token.token_hash.slice(0, 8)}</code>
-            </div>
-            {#if token.client_id !== token.client_name}
-              <code class="client-id-line" title={token.client_id}>{token.client_id}</code>
-            {/if}
-            <div class="item-meta">
-              <LocalTime iso={token.created_at} prefix="Issued " />
-              <span>·</span>
-              <LocalTime iso={token.refresh_expires_at ?? token.expires_at} prefix="Expires " />
-            </div>
-            {#if token.scope}
-              <div class="scopes">
-                {#each token.scope.split(/\s+/).filter(Boolean) as scope (scope)}
-                  <span class="scope">{scope}</span>
-                {/each}
+            <div class="item-info">
+              <div class="item-title">
+                {#if token.client_uri}
+                  <a
+                    href={token.client_uri}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    class="client-name-link"
+                  >
+                    {token.client_name}
+                  </a>
+                {:else}
+                  <span>{token.client_name}</span>
+                {/if}
+                <code class="id-chip">{token.token_hash.slice(0, 8)}</code>
               </div>
-            {/if}
+              {#if token.client_id !== token.client_name}
+                <code class="client-id-line" title={token.client_id}>{token.client_id}</code>
+              {/if}
+              <div class="item-meta">
+                <LocalTime iso={token.created_at} prefix="Issued " />
+                <span>·</span>
+                <LocalTime iso={token.refresh_expires_at ?? token.expires_at} prefix="Expires " />
+              </div>
+              {#if token.scope}
+                <div class="scopes">
+                  {#each token.scope.split(/\s+/).filter(Boolean) as scope (scope)}
+                    <span class="scope">{scope}</span>
+                  {/each}
+                </div>
+              {/if}
+            </div>
           </div>
-        </div>
-        <ConfirmDialog
-          title="Revoke MCP client?"
-          description={`"${token.client_name}" will immediately lose access to your artifacts until re-authorized.`}
-          confirmLabel="Revoke client"
-          formAction="?/revokeToken"
-          enhanced
-        >
-          {#snippet trigger({ props })}
-            <button {...props} type="button" class="revoke-btn">Revoke</button>
-          {/snippet}
-          <input type="hidden" name="token_hash" value={token.token_hash} />
-        </ConfirmDialog>
-      </li>
-    {/each}
-  </ul>
-{/if}
+          <ConfirmDialog
+            title="Revoke MCP client?"
+            description={`"${token.client_name}" will immediately lose access to your artifacts until re-authorized.`}
+            confirmLabel="Revoke client"
+            formAction="?/revokeToken"
+            enhanced
+          >
+            {#snippet trigger({ props })}
+              <button {...props} type="button" class="revoke-btn">Revoke</button>
+            {/snippet}
+            <input type="hidden" name="token_hash" value={token.token_hash} />
+          </ConfirmDialog>
+        </li>
+      {/each}
+    </ul>
+  {/if}
 </section>
 
 <style>

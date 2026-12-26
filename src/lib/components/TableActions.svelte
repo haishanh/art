@@ -1,12 +1,7 @@
 <script lang="ts">
   import { Check, Copy, Download, Maximize2, X } from '@lucide/svelte';
   import { Dialog, DropdownMenu } from 'bits-ui';
-  import {
-    extractTableData,
-    tableToCsv,
-    tableToMarkdown,
-    tableToTsv
-  } from '#lib/table-export.ts';
+  import { extractTableData, tableToCsv, tableToMarkdown, tableToTsv } from '#lib/table-export.ts';
 
   interface Props {
     getTable: () => HTMLTableElement | null;
@@ -45,8 +40,7 @@
   function downloadAs(format: 'csv' | 'markdown') {
     const text = serialize(format);
     if (!text) return;
-    const mime =
-      format === 'csv' ? 'text/csv;charset=utf-8' : 'text/markdown;charset=utf-8';
+    const mime = format === 'csv' ? 'text/csv;charset=utf-8' : 'text/markdown;charset=utf-8';
     const ext = format === 'csv' ? 'csv' : 'md';
     const blob = new Blob([text], { type: mime });
     const url = URL.createObjectURL(blob);

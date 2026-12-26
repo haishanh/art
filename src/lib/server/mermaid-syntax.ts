@@ -73,7 +73,8 @@ export const MERMAID_SYNTAX_ENTRIES: readonly MermaidSyntaxEntry[] = [
     id: 'architecture',
     keywords: ['architecture-beta'],
     category: 'architecture',
-    summary: 'Cloud/system architecture with built-in icons, groups, and directional ports (L/R/T/B)',
+    summary:
+      'Cloud/system architecture with built-in icons, groups, and directional ports (L/R/T/B)',
     notes: 'Built-in icons include cloud, database, disk, internet, server.',
     example: `architecture-beta
   group api(cloud)[API Layer]
@@ -173,12 +174,7 @@ packet
   },
   {
     id: 'railroad',
-    keywords: [
-      'railroad-beta',
-      'railroad-ebnf-beta',
-      'railroad-abnf-beta',
-      'railroad-peg-beta'
-    ],
+    keywords: ['railroad-beta', 'railroad-ebnf-beta', 'railroad-abnf-beta', 'railroad-peg-beta'],
     category: 'architecture',
     summary: 'Syntax railroad diagrams from EBNF, ABNF, or PEG grammars',
     example: `railroad-ebnf-beta

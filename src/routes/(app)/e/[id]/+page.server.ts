@@ -80,9 +80,9 @@ export const actions: Actions = {
 
     const row = await db
       .prepare(
-        'UPDATE artifacts SET pinned = CASE WHEN pinned = 1 THEN 0 ELSE 1 END, updated_at = ? WHERE id = ? RETURNING pinned'
+        'UPDATE artifacts SET pinned = CASE WHEN pinned = 1 THEN 0 ELSE 1 END WHERE id = ? RETURNING pinned'
       )
-      .bind(new Date().toISOString(), params.id)
+      .bind(params.id)
       .first<{ pinned: number }>();
     if (!row) {
       error(404, `Artifact "${params.id}" not found.`);

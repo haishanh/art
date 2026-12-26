@@ -71,11 +71,7 @@ export const PUT: RequestHandler = async ({ params, request, url }) => {
     }
     bytes = await file.arrayBuffer();
   } else {
-    if (
-      reqMime &&
-      reqMime !== 'application/octet-stream' &&
-      reqMime !== existing.content_type
-    ) {
+    if (reqMime && reqMime !== 'application/octet-stream' && reqMime !== existing.content_type) {
       return Response.json(
         {
           error: `Content-Type mismatch: expected "${existing.content_type}", got "${reqMime}".`

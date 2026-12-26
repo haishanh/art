@@ -28,6 +28,7 @@ interface ShareRowWithViews extends Omit<ShareRow, 'content'> {
   views_7d?: number | null;
   views_30d?: number | null;
   last_viewed_day?: string | null;
+  artifact_updated_at?: string | null;
 }
 
 export interface ShareSummary {
@@ -41,6 +42,7 @@ export interface ShareSummary {
   created_at: string;
   expires_at: string | null;
   note: string | null;
+  artifact_updated_at: string | null;
   views: ShareViewStats;
 }
 
@@ -140,6 +142,7 @@ function toShareSummary(row: ShareRowWithViews, origin: string): ShareSummary {
     created_at: row.created_at,
     expires_at: row.expires_at,
     note: row.note ?? null,
+    artifact_updated_at: row.artifact_updated_at ?? null,
     views: {
       total: Number(row.views_total ?? 0),
       last_7d: Number(row.views_7d ?? 0),
@@ -167,7 +170,7 @@ export async function createArtifactShare(
   if (rawToken) {
     if (!CUSTOM_SHARE_TOKEN_PATTERN.test(rawToken)) {
       throw new Error(
-        'Custom link must be 3–64 characters using lowercase letters, numbers, "-" or "_", and start with a letter or number.'
+        'Custom link must be 3–64 characters using letters, numbers, "-" or "_", and start with a letter or number. Uppercase letters are converted to lowercase.'
       );
     }
     const taken = await db
@@ -231,6 +234,7 @@ export async function createArtifactShare(
     created_at,
     expires_at,
     note,
+    artifact_updated_at: artifact.updated_at,
     views: { ...ZERO_VIEWS }
   };
 }
@@ -314,6 +318,7 @@ export function prepareListShares(
   const since30d = utcDayDaysAgo(nowDate, 29);
 
   const selectCols = `s.token, s.artifact_id, s.title, s.tags, s.image_keys, s.created_at, s.expires_at, s.revoked_at, s.note,
+    a.updated_at AS artifact_updated_at,
     COALESCE(v.views_total, 0) AS views_total,
     COALESCE(v.views_7d, 0) AS views_7d,
     COALESCE(v.views_30d, 0) AS views_30d,
@@ -335,6 +340,7 @@ export function prepareListShares(
         .prepare(
           `SELECT ${selectCols}
            FROM artifact_shares s
+           LEFT JOIN artifacts a ON a.id = s.artifact_id
            ${viewsJoin}
            WHERE s.artifact_id = ? AND s.revoked_at IS NULL AND (s.expires_at IS NULL OR s.expires_at > ?)
            ORDER BY s.rowid DESC`
@@ -344,6 +350,7 @@ export function prepareListShares(
         .prepare(
           `SELECT ${selectCols}
            FROM artifact_shares s
+           LEFT JOIN artifacts a ON a.id = s.artifact_id
            ${viewsJoin}
            WHERE s.revoked_at IS NULL AND (s.expires_at IS NULL OR s.expires_at > ?)
            ORDER BY s.rowid DESC`
@@ -362,6 +369,22 @@ export async function listShares(
 ): Promise<ShareSummary[]> {
   const { results } = await prepareListShares(db, options).all<ShareRowWithViews>();
   return mapShareRows(results, origin);
+}
+
+export async function countActiveSharesForArtifact(
+  db: D1Database,
+  artifactId: string,
+  now = new Date()
+): Promise<number> {
+  const row = await db
+    .prepare(
+      `SELECT COUNT(*) AS count
+       FROM artifact_shares
+       WHERE artifact_id = ? AND revoked_at IS NULL AND (expires_at IS NULL OR expires_at > ?)`
+    )
+    .bind(artifactId, now.toISOString())
+    .first<{ count: number }>();
+  return Number(row?.count ?? 0);
 }
 
 export async function revokeShare(db: D1Database, token: string): Promise<boolean> {

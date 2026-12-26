@@ -45,6 +45,7 @@
   .brand {
     display: inline-flex;
     align-items: center;
+    padding-block: 0.35rem;
     gap: 0.45rem;
     color: var(--text);
     font-size: 0.975rem;
@@ -67,8 +68,11 @@
   .nav-item {
     display: inline-flex;
     align-items: center;
+    justify-content: center;
     gap: 0.38rem;
-    padding: 0.25rem 0.35rem;
+    min-height: 2.25rem;
+    padding: 0.35rem 0.45rem;
+    box-sizing: border-box;
     border: 0;
     border-radius: 0.35rem;
     background: transparent;
@@ -92,7 +96,13 @@
     }
 
     .header-nav {
-      gap: 0.85rem;
+      gap: 0.5rem;
+    }
+
+    .nav-item {
+      min-width: 2.5rem;
+      min-height: 2.5rem;
+      padding: 0.5rem;
     }
 
     .nav-item span {

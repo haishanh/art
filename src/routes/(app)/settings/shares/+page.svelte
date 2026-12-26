@@ -27,8 +27,14 @@
     }
   }
 
-  function isLikelyCustomToken(token: string): boolean {
-    return token.length <= 24 || token.includes('-');
+  function isShareStale(share: {
+    artifact_id: string | null;
+    artifact_updated_at: string | null;
+    created_at: string;
+  }): boolean {
+    return Boolean(
+      share.artifact_id && share.artifact_updated_at && share.artifact_updated_at > share.created_at
+    );
   }
 </script>
 
@@ -57,9 +63,7 @@
               <span>{share.title}</span>
               <ExternalLink size={12} strokeWidth={2} class="ext-icon" aria-hidden="true" />
             </a>
-            <code class="id-chip" title={share.path}>
-              {isLikelyCustomToken(share.token) ? share.path : `/s/${share.token.slice(0, 8)}…`}
-            </code>
+            <code class="id-chip" title={share.path}>{share.path}</code>
           </div>
           {#if share.note}
             <p class="share-note">{share.note}</p>
@@ -74,6 +78,14 @@
             </span>
             <span>·</span>
             <LocalTime iso={share.created_at} prefix="Captured " />
+            {#if isShareStale(share)}
+              <span
+                class="share-stale-badge"
+                title="Artifact was edited after this snapshot was captured"
+              >
+                Old version
+              </span>
+            {/if}
             {#if share.expires_at}
               <span>·</span>
               <LocalTime iso={share.expires_at} prefix="Expires " />
@@ -88,11 +100,7 @@
           </div>
         </div>
         <div class="item-actions">
-          <button
-            type="button"
-            class="action-btn"
-            onclick={() => copyLink(share.token, share.url)}
-          >
+          <button type="button" class="action-btn" onclick={() => copyLink(share.token, share.url)}>
             {#if copiedToken === share.token}
               <Check size={13} strokeWidth={2.25} class="ok-icon" aria-hidden="true" />
               <span>Copied</span>
@@ -106,7 +114,7 @@
             <form
               method="POST"
               action="?/refreshShare"
-              use:enhance={() => {
+              {@attach enhance(() => {
                 const startedAt = Date.now();
                 refreshingToken = share.token;
                 return async ({ update }) => {
@@ -122,11 +130,15 @@
                     if (refreshedToken === share.token) refreshedToken = null;
                   }, 2000);
                 };
-              }}
+              })}
             >
               <input type="hidden" name="token" value={share.token} />
               <input type="hidden" name="artifact_id" value={share.artifact_id} />
-              <button type="submit" class="action-btn" disabled={isRefreshing}>
+              <button
+                type="submit"
+                class={['action-btn', isShareStale(share) && 'update-highlight']}
+                disabled={isRefreshing}
+              >
                 {#if isRefreshed && !isRefreshing}
                   <Check size={13} strokeWidth={2.25} class="ok-icon" aria-hidden="true" />
                   <span>Updated</span>
@@ -201,5 +213,26 @@
     color: var(--text);
     opacity: 0.85;
     line-height: 1.4;
+  }
+
+  .share-stale-badge {
+    display: inline-flex;
+    align-items: center;
+    margin-left: 0.3rem;
+    padding: 0.06rem 0.42rem;
+    border: 1px solid color-mix(in srgb, var(--danger) 45%, var(--border));
+    border-radius: 9999px;
+    background: color-mix(in srgb, var(--danger) 12%, var(--bg));
+    color: var(--danger);
+    font-size: 0.7rem;
+    font-weight: 600;
+    line-height: 1.4;
+    white-space: nowrap;
+    vertical-align: middle;
+  }
+
+  :global(.settings-main .action-btn.update-highlight) {
+    color: var(--text);
+    border-color: var(--border-quote);
   }
 </style>

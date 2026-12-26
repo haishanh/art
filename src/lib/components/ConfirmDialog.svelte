@@ -10,7 +10,9 @@
     cancelLabel?: string;
     formAction: string;
     enhanced?: boolean;
-    trigger: Snippet<[{ props: Record<string, unknown> }]>;
+    open?: boolean;
+    onSubmit?: () => void;
+    trigger?: Snippet<[{ props: Record<string, unknown> }]>;
     children?: Snippet;
   }
 
@@ -21,11 +23,11 @@
     cancelLabel = 'Cancel',
     formAction,
     enhanced = false,
+    open = $bindable(false),
+    onSubmit,
     trigger,
     children
   }: Props = $props();
-
-  let open = $state(false);
 </script>
 
 {#snippet formBody()}
@@ -44,11 +46,13 @@
 {/snippet}
 
 <AlertDialog.Root bind:open>
-  <AlertDialog.Trigger>
-    {#snippet child({ props })}
-      {@render trigger({ props })}
-    {/snippet}
-  </AlertDialog.Trigger>
+  {#if trigger}
+    <AlertDialog.Trigger>
+      {#snippet child({ props })}
+        {@render trigger({ props })}
+      {/snippet}
+    </AlertDialog.Trigger>
+  {/if}
 
   <AlertDialog.Portal>
     <AlertDialog.Overlay class="art-alert-overlay" />
@@ -61,17 +65,23 @@
           method="POST"
           action={formAction}
           class="art-alert-form"
-          use:enhance={() => {
+          onsubmit={() => onSubmit?.()}
+          {@attach enhance(() => {
             return async ({ update }) => {
               open = false;
               await update();
             };
-          }}
+          })}
         >
           {@render formBody()}
         </form>
       {:else}
-        <form method="POST" action={formAction} class="art-alert-form">
+        <form
+          method="POST"
+          action={formAction}
+          class="art-alert-form"
+          onsubmit={() => onSubmit?.()}
+        >
           {@render formBody()}
         </form>
       {/if}
